@@ -79,12 +79,29 @@ export interface ExamRecord {
   questions: Question[];
   timestamp: number;
 }
+export interface StudentRecord {
+  id: string;
+  name: string;
+  className: string;
+  studentCode?: string;
+  createdAt: number;
+}
+
 export interface LeaderboardEntry {
+  id?: string;
   playerName: string;
   className?: string;
   score: number;
+  partIScore?: number;
+  partIIScore?: number;
+  partIIIScore?: number;
+  totalCorrectPartI?: number;
+  totalCorrectPartII?: number;
+  totalCorrectPartIII?: number;
   timeSpentSeconds: number;
   date: number;
   violationCount?: number;
+  examId?: number;
   examTitle?: string;
 }
+

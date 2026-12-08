@@ -14,19 +14,35 @@ import { QUESTIONS_DE12 } from './data/questionsDe12';
 import { QUESTIONS_DE13 } from './data/questionsDe13';
 import { QUESTIONS_DE14 } from './data/questionsDe14';
 import { QUESTIONS_DE15 } from './data/questionsDe15';
-import { UserAnswers, TestResult, Question, ExamRecord, ViolationLog } from './types';
+import { QUESTIONS_DE16 } from './data/questionsDe16';
+import { QUESTIONS_DE17 } from './data/questionsDe17';
+import { UserAnswers, TestResult, Question, ExamRecord, ViolationLog, LeaderboardEntry, StudentRecord } from './types';
 import { Header } from './components/Header';
 import { LeftPanel } from './components/LeftPanel';
 import { MiddlePanel } from './components/MiddlePanel';
 import { RightPanel } from './components/RightPanel';
 import { SubmitModal } from './components/SubmitModal';
 import { Leaderboard } from './components/Leaderboard';
-import { LeaderboardEntry } from './types';
 import { WordImportModal } from './components/WordImportModal';
 import { StartModal } from './components/StartModal';
 import { OwnerAuthModal } from './components/OwnerAuthModal';
 import { ExamBankModal } from './components/ExamBankModal';
 import { ViolationWarningModal } from './components/ViolationWarningModal';
+import { ClassListModal } from './components/ClassListModal';
+import { StatisticsModal } from './components/StatisticsModal';
+import { ShareClassroomModal } from './components/ShareClassroomModal';
+import {
+  auth,
+  onAuthStateChanged,
+  User,
+  signInWithGooglePopup,
+  signOutFirebase,
+  saveSubmissionToFirestore,
+  saveStudentToFirestore,
+  deleteStudentFromFirestore,
+  subscribeToFirestoreSubmissions,
+  subscribeToFirestoreRoster,
+} from './lib/firebase';
 import { generateSimilarExamAsync } from './lib/similarExamGenerator';
 import { soundFx } from './utils/sound';
 import { cleanStrayArtifacts, normalizeVectors } from './components/MathText';
@@ -196,6 +212,24 @@ export function isPartIIIAnswerCorrect(userVal?: string, correctVal?: string): b
   if (c === '0.03' && (u === '5/154' || u === '0.032' || u === '0.0325')) {
     return true;
   }
+  if (c === '3.14' && (u === 'pi' || u === 'π' || u === '3.142' || u === '3.1416')) {
+    return true;
+  }
+  if (c === '27.3' && (u === '27.31' || u === '16+8sqrt(2)' || u === '27.314' || u === '27')) {
+    return true;
+  }
+  if (c === '5.69' && (u === '5.7' || u === '5.693')) {
+    return true;
+  }
+  if (c === '1.33' && (u === '4/3' || u === '1.3' || u === '1.333')) {
+    return true;
+  }
+  if (c === '4.45' && (u === '4.451' || u === '4.5' || u === '5sqrt(229)/17')) {
+    return true;
+  }
+  if (c === '1.28' && (u === '1.283' || u === '1.3' || u === '216pi/529')) {
+    return true;
+  }
   const uNum = Number(u);
   const cNum = Number(c);
   if (!Number.isNaN(uNum) && !Number.isNaN(cNum) && Math.abs(uNum - cNum) < 1e-6) {
@@ -205,7 +239,7 @@ export function isPartIIIAnswerCorrect(userVal?: string, correctVal?: string): b
 }
 
 const STORAGE_VERSION_KEY = 'thpt2027_storage_version';
-const CURRENT_STORAGE_VERSION = 'de01_to_de15_2027_v20';
+const CURRENT_STORAGE_VERSION = 'de01_to_de17_2027_v23';
 
 function ensureCleanExamStorage() {
   try {
@@ -285,6 +319,12 @@ export default function App() {
             }
             if (sanitized.id === 15) {
               return { ...sanitized, title: 'Đề 15' };
+            }
+            if (sanitized.id === 16) {
+              return { ...sanitized, title: 'Đề 16' };
+            }
+            if (sanitized.id === 17) {
+              return { ...sanitized, title: 'Đề 17' };
             }
             return sanitized;
           });
@@ -380,6 +420,18 @@ export default function App() {
         id: 15,
         title: 'Đề 15',
         questions: QUESTIONS_DE15.map(sanitizeQuestion),
+        timestamp: Date.now() - 30000,
+      },
+      {
+        id: 16,
+        title: 'Đề 16',
+        questions: QUESTIONS_DE16.map(sanitizeQuestion),
+        timestamp: Date.now() - 15000,
+      },
+      {
+        id: 17,
+        title: 'Đề 17',
+        questions: QUESTIONS_DE17.map(sanitizeQuestion),
         timestamp: Date.now(),
       },
     ];
@@ -391,7 +443,7 @@ export default function App() {
       const parsed = saved ? Number(saved) : NaN;
       if (!Number.isNaN(parsed) && parsed > 0) return parsed;
     } catch (e) {}
-    return 15;
+    return 17;
   });
 
   const [questions, setQuestions] = useState<Question[]>(() => {
@@ -411,7 +463,7 @@ export default function App() {
         if (Array.isArray(parsed) && parsed.length > 0) return parsed.map(sanitizeQuestion);
       }
     } catch (e) {}
-    return QUESTIONS_DE15.map(sanitizeQuestion);
+    return QUESTIONS_DE17.map(sanitizeQuestion);
   });
   const [isExamBankOpen, setIsExamBankOpen] = useState(false);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
@@ -491,6 +543,19 @@ export default function App() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isLeaderboardOpen, setIsLeaderboardOpen] = useState(false);
   const [isStartModalOpen, setIsStartModalOpen] = useState(false);
+  const [isClassListOpen, setIsClassListOpen] = useState(false);
+  const [isStatisticsOpen, setIsStatisticsOpen] = useState(false);
+  const [isShareClassroomOpen, setIsShareClassroomOpen] = useState(false);
+  const [statisticsTab, setStatisticsTab] = useState<'BY_STUDENT' | 'BY_EXAM'>('BY_STUDENT');
+  const [statisticsStudentFilter, setStatisticsStudentFilter] = useState<{
+    name: string;
+    className: string;
+  } | null>(null);
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [isLiveConnected, setIsLiveConnected] = useState(false);
+  const [lastSyncedTime, setLastSyncedTime] = useState<number | null>(null);
+  const [liveToastMsg, setLiveToastMsg] = useState<string>('');
   const [mobileTab, setMobileTab] = useState<'question' | 'controls' | 'grid'>('question');
 
   const [playerInfo, setPlayerInfo] = useState<{name: string, className: string}>(() => {
@@ -502,6 +567,47 @@ export default function App() {
       }
     } catch (e) {}
     return { name: '', className: '' };
+  });
+
+  // Class list (Danh sách các lớp)
+  const [classes, setClasses] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('thpt2027_class_list');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) {}
+    return ['12A1', '12A2', '12A3'];
+  });
+
+  // Student roster (Danh sách học sinh)
+  const [students, setStudents] = useState<StudentRecord[]>(() => {
+    try {
+      const saved = localStorage.getItem('thpt2027_student_list');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) {}
+    return [];
+  });
+
+  // Full submission history (for Thống kê theo từng học sinh & từng đề)
+  const [submissionHistory, setSubmissionHistory] = useState<LeaderboardEntry[]>(() => {
+    try {
+      const savedFull = localStorage.getItem('thpt2027_submission_history');
+      if (savedFull) {
+        const parsed = JSON.parse(savedFull);
+        if (Array.isArray(parsed)) return parsed;
+      }
+      const savedLegacy = localStorage.getItem('quiz_leaderboard');
+      if (savedLegacy) {
+        const parsed = JSON.parse(savedLegacy);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) {}
+    return [];
   });
 
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>(() => {
@@ -1268,29 +1374,393 @@ export default function App() {
     soundFx.playClick();
   };
 
-  const handleSaveScore = (scoreData: { playerName: string, className?: string, score: number, timeSpentSeconds: number, violationCount?: number, examTitle?: string }) => {
+  // Sync classes, students, and submissionHistory to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem('thpt2027_class_list', JSON.stringify(classes));
+    } catch (e) {}
+  }, [classes]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('thpt2027_student_list', JSON.stringify(students));
+    } catch (e) {}
+  }, [students]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('thpt2027_submission_history', JSON.stringify(submissionHistory));
+    } catch (e) {}
+  }, [submissionHistory]);
+
+  // Keep top-10 leaderboard automatically synchronized with full submissionHistory
+  useEffect(() => {
+    const top10 = [...submissionHistory]
+      .sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        return (a.timeSpentSeconds || 0) - (b.timeSpentSeconds || 0);
+      })
+      .slice(0, 10);
+    setLeaderboard(top10);
+    try {
+      localStorage.setItem('quiz_leaderboard', JSON.stringify(top10));
+    } catch (e) {}
+  }, [submissionHistory]);
+
+  // Helper to merge incoming submissions without duplicates
+  const mergeSubmissions = (incomingList: LeaderboardEntry[]) => {
+    if (!Array.isArray(incomingList) || incomingList.length === 0) return;
+    setSubmissionHistory((prev) => {
+      const map = new Map<string, LeaderboardEntry>();
+      prev.forEach((item) => {
+        const key =
+          item.id ||
+          `${item.playerName}_${item.className}_${item.examTitle}_${item.date}`;
+        map.set(key, item);
+      });
+      let changed = false;
+      incomingList.forEach((item) => {
+        const key =
+          item.id ||
+          `${item.playerName}_${item.className}_${item.examTitle}_${item.date}`;
+        if (!map.has(key)) {
+          map.set(key, item);
+          changed = true;
+        }
+      });
+      if (!changed) return prev;
+      return Array.from(map.values()).sort(
+        (a, b) => (b.date || 0) - (a.date || 0)
+      );
+    });
+  };
+
+  // Helper to merge incoming students without duplicates
+  const mergeStudents = (incomingStudents: StudentRecord[]) => {
+    if (!Array.isArray(incomingStudents) || incomingStudents.length === 0) return;
+    setStudents((prev) => {
+      const next = [...prev];
+      let changed = false;
+      incomingStudents.forEach((st) => {
+        if (!st || !st.name) return;
+        const cleanName = String(st.name).trim();
+        const cleanClass = String(st.className || '12A1').trim().toUpperCase();
+        const exists = next.some(
+          (item) =>
+            item.name.trim().toLowerCase() === cleanName.toLowerCase() &&
+            item.className.trim().toLowerCase() === cleanClass.toLowerCase()
+        );
+        if (!exists) {
+          next.push({
+            id:
+              st.id ||
+              `st_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            name: cleanName,
+            className: cleanClass,
+            createdAt: Number(st.createdAt || Date.now()),
+          });
+          changed = true;
+        }
+      });
+      return changed ? next : prev;
+    });
+  };
+
+  // Helper to merge incoming classes
+  const mergeClasses = (incomingClasses: string[]) => {
+    if (!Array.isArray(incomingClasses) || incomingClasses.length === 0) return;
+    setClasses((prev) => {
+      const next = [...prev];
+      let changed = false;
+      incomingClasses.forEach((cls) => {
+        const clean = String(cls || '').trim().toUpperCase();
+        if (clean && !next.some((c) => c.toLowerCase() === clean.toLowerCase())) {
+          next.push(clean);
+          changed = true;
+        }
+      });
+      return changed ? next : prev;
+    });
+  };
+
+  // Support URL query parameter ?exam=17 when teacher shares direct exam link
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const examParam = params.get('exam');
+      if (examParam) {
+        const targetId = Number(examParam);
+        const found = examHistory.find((e) => e.id === targetId);
+        if (found && found.id !== currentExamId) {
+          setQuestions(found.questions.map(sanitizeQuestion));
+          setCurrentExamId(found.id);
+          setUserAnswers({});
+          setCurrentQuestionIndex(0);
+          setTimeRemaining(90 * 60);
+          setIsStarted(false);
+          setIsSubmitted(false);
+        }
+      }
+    } catch (e) {}
+  }, []);
+
+  // 1. Subscribe to Firebase Auth State
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (user) => {
+      setFirebaseUser(user);
+      setAuthReady(true);
+    });
+    return unsub;
+  }, []);
+
+  // 2. Subscribe to Firebase Firestore live collections when authenticated
+  useEffect(() => {
+    if (!authReady || !firebaseUser) return;
+
+    const unsubSubs = subscribeToFirestoreSubmissions((cloudEntries) => {
+      mergeSubmissions(cloudEntries);
+      setLastSyncedTime(Date.now());
+    });
+
+    const unsubRoster = subscribeToFirestoreRoster((cloudStudents) => {
+      mergeStudents(cloudStudents);
+      mergeClasses(cloudStudents.map((s) => s.className));
+      setLastSyncedTime(Date.now());
+    });
+
+    return () => {
+      unsubSubs();
+      unsubRoster();
+    };
+  }, [authReady, firebaseUser?.uid]);
+
+  // 3. Connect to Real-Time Server-Sent Events (SSE) Classroom Stream (/api/classroom-sync/stream)
+  // This ensures instant <0.5s sync even when students submit without logging into Google
+  useEffect(() => {
+    let es: EventSource | null = null;
+    try {
+      es = new EventSource('/api/classroom-sync/stream');
+      es.onopen = () => {
+        setIsLiveConnected(true);
+      };
+      es.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          setIsLiveConnected(true);
+          setLastSyncedTime(Date.now());
+
+          if (data.type === 'SNAPSHOT' && data.payload) {
+            mergeClasses(data.payload.classes || []);
+            mergeStudents(data.payload.students || []);
+            mergeSubmissions(data.payload.submissions || []);
+          } else if (data.type === 'SUBMISSION_ADDED' && data.payload) {
+            const sub: LeaderboardEntry | undefined = data.payload.submission;
+            if (data.payload.store) {
+              mergeClasses(data.payload.store.classes || []);
+              mergeStudents(data.payload.store.students || []);
+              mergeSubmissions(data.payload.store.submissions || []);
+            } else if (sub) {
+              mergeSubmissions([sub]);
+            }
+
+            if (sub) {
+              setLiveToastMsg(
+                `🔔 Học sinh ${sub.playerName} (Lớp ${sub.className || '12'}) vừa nộp bài ${sub.examTitle || 'Đề thi'}: ${Number(sub.score || 0).toFixed(2)} điểm!`
+              );
+              setTimeout(() => setLiveToastMsg(''), 6000);
+
+              // If teacher is signed into Firebase Cloud on this machine, auto-backup the student's submission into Firestore!
+              if (auth.currentUser && auth.currentUser.emailVerified) {
+                saveSubmissionToFirestore(sub).catch(() => {});
+              }
+            }
+          } else if (data.type === 'ROSTER_UPDATED' && data.payload) {
+            mergeClasses(data.payload.classes || []);
+            mergeStudents(data.payload.students || []);
+          } else if (data.type === 'SUBMISSIONS_CLEARED') {
+            setSubmissionHistory([]);
+            setLeaderboard([]);
+          }
+        } catch {}
+      };
+      es.onerror = () => {
+        setIsLiveConnected(false);
+      };
+    } catch {}
+
+    return () => {
+      if (es) es.close();
+    };
+  }, []);
+
+  const pushRosterToServer = (newClasses: string[], newStudents: StudentRecord[]) => {
+    fetch('/api/classroom-sync/roster', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ classes: newClasses, students: newStudents }),
+    }).catch(() => {});
+  };
+
+  const handleSyncAllToCloud = async () => {
+    if (!auth.currentUser || !auth.currentUser.emailVerified) return;
+    for (const st of students) {
+      await saveStudentToFirestore(st).catch(() => {});
+    }
+    for (const sub of submissionHistory) {
+      await saveSubmissionToFirestore(sub).catch(() => {});
+    }
+    pushRosterToServer(classes, students);
+    setLastSyncedTime(Date.now());
+  };
+
+  const handleAddClass = (className: string) => {
+    const clean = className.trim().toUpperCase();
+    if (!clean) return;
+    setClasses((prev) => {
+      if (prev.some((c) => c.toLowerCase() === clean.toLowerCase())) return prev;
+      const updated = [...prev, clean];
+      pushRosterToServer([clean], []);
+      return updated;
+    });
+  };
+
+  const handleDeleteClass = (className: string) => {
+    setClasses((prev) => prev.filter((c) => c.toLowerCase() !== className.toLowerCase()));
+  };
+
+  const handleAddStudent = (name: string, className: string, studentCode?: string) => {
+    const cleanName = name.trim();
+    const cleanClass = (className.trim() || '12A1').toUpperCase();
+    if (!cleanName) return;
+
+    handleAddClass(cleanClass);
+
+    const newRecord: StudentRecord = {
+      id: `st_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      name: cleanName,
+      className: cleanClass,
+      studentCode,
+      createdAt: Date.now(),
+    };
+
+    setStudents((prev) => {
+      const exists = prev.some(
+        (s) =>
+          s.name.trim().toLowerCase() === cleanName.toLowerCase() &&
+          s.className.trim().toLowerCase() === cleanClass.toLowerCase()
+      );
+      if (exists) return prev;
+      pushRosterToServer([cleanClass], [newRecord]);
+      if (auth.currentUser && auth.currentUser.emailVerified) {
+        saveStudentToFirestore(newRecord).catch(() => {});
+      }
+      return [...prev, newRecord];
+    });
+  };
+
+  const handleAddMultipleStudents = (names: string[], className: string) => {
+    const cleanClass = (className.trim() || '12A1').toUpperCase();
+    handleAddClass(cleanClass);
+
+    setStudents((prev) => {
+      const next = [...prev];
+      const addedRecords: StudentRecord[] = [];
+      names.forEach((rawName, idx) => {
+        const cleanName = rawName.trim();
+        if (!cleanName) return;
+        const exists = next.some(
+          (s) =>
+            s.name.trim().toLowerCase() === cleanName.toLowerCase() &&
+            s.className.trim().toLowerCase() === cleanClass.toLowerCase()
+        );
+        if (!exists) {
+          const rec: StudentRecord = {
+            id: `st_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+            name: cleanName,
+            className: cleanClass,
+            createdAt: Date.now(),
+          };
+          next.push(rec);
+          addedRecords.push(rec);
+        }
+      });
+      if (addedRecords.length > 0) {
+        pushRosterToServer([cleanClass], addedRecords);
+        if (auth.currentUser && auth.currentUser.emailVerified) {
+          addedRecords.forEach((r) => saveStudentToFirestore(r).catch(() => {}));
+        }
+      }
+      return next;
+    });
+  };
+
+  const handleDeleteStudent = (studentId: string) => {
+    setStudents((prev) => prev.filter((s) => s.id !== studentId));
+    if (auth.currentUser && auth.currentUser.emailVerified) {
+      deleteStudentFromFirestore(studentId).catch(() => {});
+    }
+  };
+
+  const handleClearAllSubmissions = () => {
+    setSubmissionHistory([]);
+    setLeaderboard([]);
+    try {
+      localStorage.removeItem('thpt2027_submission_history');
+      localStorage.removeItem('quiz_leaderboard');
+    } catch (e) {}
+    fetch('/api/classroom-sync/clear-submissions', { method: 'POST' }).catch(() => {});
+  };
+
+  const handleSaveScore = (scoreData: {
+    playerName: string;
+    className?: string;
+    score: number;
+    partIScore?: number;
+    partIIScore?: number;
+    partIIIScore?: number;
+    totalCorrectPartI?: number;
+    totalCorrectPartII?: number;
+    totalCorrectPartIII?: number;
+    timeSpentSeconds: number;
+    violationCount?: number;
+    examId?: number;
+    examTitle?: string;
+  }) => {
     const entry: LeaderboardEntry = {
+      id: `sub_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       playerName: scoreData.playerName,
-      className: scoreData.className,
+      className: (scoreData.className || '12A1').trim().toUpperCase(),
       score: scoreData.score,
+      partIScore: scoreData.partIScore,
+      partIIScore: scoreData.partIIScore,
+      partIIIScore: scoreData.partIIIScore,
+      totalCorrectPartI: scoreData.totalCorrectPartI,
+      totalCorrectPartII: scoreData.totalCorrectPartII,
+      totalCorrectPartIII: scoreData.totalCorrectPartIII,
       timeSpentSeconds: scoreData.timeSpentSeconds,
       date: Date.now(),
       violationCount: scoreData.violationCount || 0,
+      examId: scoreData.examId || currentExamId,
       examTitle: scoreData.examTitle || currentExamTitle,
     };
-    
-    setLeaderboard(prev => {
-      const newList = [...prev, entry].sort((a, b) => {
-        if (b.score !== a.score) return b.score - a.score;
-        return a.timeSpentSeconds - b.timeSpentSeconds; // lower time is better
-      }).slice(0, 10);
-      
-      try {
-        localStorage.setItem('quiz_leaderboard', JSON.stringify(newList));
-      } catch(e) {}
-      
-      return newList;
-    });
+
+    if (scoreData.playerName) {
+      handleAddStudent(scoreData.playerName, scoreData.className || '12A1');
+    }
+
+    setSubmissionHistory((prev) => [entry, ...prev]);
+
+    // 1. Push immediately to live Classroom Sync Relay so Teacher sees it in <0.5s
+    fetch('/api/classroom-sync/submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(entry),
+    }).catch(() => {});
+
+    // 2. Also save directly to Firebase Firestore if user is authenticated
+    if (auth.currentUser && auth.currentUser.emailVerified) {
+      saveSubmissionToFirestore(entry).catch(() => {});
+    }
   };
 
   // Reset Test for SubmitModal & Control Panel
@@ -1399,8 +1869,15 @@ export default function App() {
         playerName: playerInfo.name,
         className: playerInfo.className,
         score: totalScore,
+        partIScore: p1Score,
+        partIIScore: p2Score,
+        partIIIScore: p3Score,
+        totalCorrectPartI: p1Correct,
+        totalCorrectPartII: p2CorrectFull,
+        totalCorrectPartIII: p3Correct,
         timeSpentSeconds: timeSpent,
         violationCount: violationCount,
+        examId: currentExamId,
         examTitle: currentExamTitle,
       });
     }
@@ -1468,7 +1945,7 @@ export default function App() {
             <button
               onClick={() => setIsExamBankOpen(true)}
               className="bg-[#08122c] border border-amber-400 text-[#facc15] font-bold text-xs rounded-lg px-2.5 min-h-[34px] flex items-center gap-1 hover:bg-[#12244a] cursor-pointer"
-              title="Mở Ngân Hàng Đề Thi (15 Đề)"
+              title="Mở Ngân Hàng Đề Thi (17 Đề)"
             >
               <span>📚</span>
               <span className="truncate max-w-[70px] sm:max-w-[120px]">
@@ -1634,6 +2111,17 @@ export default function App() {
             isSoundEnabled={isSoundEnabled}
             onOpenWordImport={handleOpenWordImport}
             onOpenExamBank={() => setIsExamBankOpen(true)}
+            onOpenClassList={() => setIsClassListOpen(true)}
+            onOpenStatistics={(tab) => {
+              setStatisticsTab(tab);
+              setStatisticsStudentFilter(null);
+              setIsStatisticsOpen(true);
+            }}
+            onOpenShareClassroom={() => setIsShareClassroomOpen(true)}
+            isLiveConnected={isLiveConnected}
+            studentCount={students.length}
+            classCount={classes.length}
+            submissionCount={submissionHistory.length}
             currentExamTitle={currentExamTitle}
             userAnswers={userAnswers}
             questions={questions}
@@ -1711,6 +2199,26 @@ export default function App() {
         </div>
       </div>
 
+      {/* Live Toast Banner when a Student Submits an Exam */}
+      {liveToastMsg && (
+        <div className="fixed bottom-4 right-4 z-50 max-w-md bg-emerald-950/95 border-2 border-emerald-400 text-emerald-100 px-4 py-3 rounded-2xl shadow-2xl flex items-center justify-between gap-3 animate-in fade-in duration-200">
+          <div className="text-xs sm:text-sm font-extrabold leading-snug">
+            {liveToastMsg}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setLiveToastMsg('');
+              setStatisticsTab('BY_STUDENT');
+              setIsStatisticsOpen(true);
+            }}
+            className="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-black text-xs shrink-0 cursor-pointer"
+          >
+            Xem ngay
+          </button>
+        </div>
+      )}
+
       {/* Submission Result Modal */}
       <SubmitModal
         isOpen={isModalOpen}
@@ -1729,6 +2237,70 @@ export default function App() {
         isOpen={isLeaderboardOpen} 
         onClose={() => setIsLeaderboardOpen(false)} 
         entries={leaderboard} 
+      />
+
+      {/* Share Classroom Link & Live Cloud Sync Modal */}
+      <ShareClassroomModal
+        isOpen={isShareClassroomOpen}
+        onClose={() => setIsShareClassroomOpen(false)}
+        exams={examHistory}
+        currentExamId={currentExamId}
+        firebaseUser={firebaseUser}
+        onSignInGoogle={async () => {
+          await signInWithGooglePopup();
+        }}
+        onSignOutGoogle={async () => {
+          await signOutFirebase();
+        }}
+        onSyncAllToCloud={handleSyncAllToCloud}
+        isLiveConnected={isLiveConnected}
+        totalSubmissions={submissionHistory.length}
+        totalStudents={students.length}
+        lastSyncedTime={lastSyncedTime}
+        onOpenStatistics={() => {
+          setStatisticsTab('BY_STUDENT');
+          setStatisticsStudentFilter(null);
+          setIsStatisticsOpen(true);
+        }}
+      />
+
+      {/* Class List & Student Roster Modal (DANH SÁCH LỚP) */}
+      <ClassListModal
+        isOpen={isClassListOpen}
+        onClose={() => setIsClassListOpen(false)}
+        classes={classes}
+        students={students}
+        submissions={submissionHistory}
+        onAddClass={handleAddClass}
+        onDeleteClass={handleDeleteClass}
+        onAddStudent={handleAddStudent}
+        onAddMultipleStudents={handleAddMultipleStudents}
+        onDeleteStudent={handleDeleteStudent}
+        onSelectStudentForExam={(name, className) => {
+          setPlayerInfo({ name, className });
+          setIsClassListOpen(false);
+          setIsStartModalOpen(true);
+        }}
+        onOpenStudentStats={(name, className) => {
+          setIsClassListOpen(false);
+          setStatisticsTab('BY_STUDENT');
+          setStatisticsStudentFilter({ name, className });
+          setIsStatisticsOpen(true);
+        }}
+      />
+
+      {/* Statistics Modal (THỐNG KÊ: Theo từng học sinh & Theo từng đề) */}
+      <StatisticsModal
+        isOpen={isStatisticsOpen}
+        onClose={() => setIsStatisticsOpen(false)}
+        submissions={submissionHistory}
+        students={students}
+        classes={classes}
+        examHistory={examHistory}
+        initialTab={statisticsTab}
+        initialStudentFilter={statisticsStudentFilter}
+        onSelectExamToTake={handleSelectHistoryExam}
+        onClearAllSubmissions={handleClearAllSubmissions}
       />
 
       {/* Word File Import Modal */}
@@ -1772,9 +2344,13 @@ export default function App() {
         currentExamTitle={currentExamTitle}
         totalQuestions={questions.length}
         onOpenExamBank={() => setIsExamBankOpen(true)}
+        onOpenClassList={() => setIsClassListOpen(true)}
         initialName={playerInfo.name}
         initialClassName={playerInfo.className}
+        classes={classes}
+        students={students}
         onStart={(name, className) => {
+          handleAddStudent(name, className);
           setPlayerInfo({ name, className });
           setIsTeacherMode(false);
           setIsStartModalOpen(false);

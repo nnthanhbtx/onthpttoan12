@@ -37,7 +37,7 @@ export const IOSInstallGuideModal: React.FC<{ isOpen: boolean; onClose: () => vo
         <div className="mb-3 p-2.5 rounded-xl bg-emerald-950/60 border border-emerald-500/50 text-xs text-emerald-200 flex items-start gap-2">
           <CheckCircle2 size={16} className="text-emerald-400 shrink-0 mt-0.5" />
           <span>
-            <strong>Đã lưu sẵn 15 Đề thi (330 câu + hình vẽ) trong máy!</strong> Sau khi thêm vào Màn hình chính, bạn có thể tắt WiFi / 4G và làm bài mượt 100% trên mọi dòng iPhone (iPhone X đến iPhone 18).
+            <strong>Đã lưu sẵn 17 Đề thi (374 câu + hình vẽ) trong máy!</strong> Sau khi thêm vào Màn hình chính, bạn có thể tắt WiFi / 4G và làm bài mượt 100% trên mọi dòng iPhone (iPhone X đến iPhone 18).
           </span>
         </div>
 

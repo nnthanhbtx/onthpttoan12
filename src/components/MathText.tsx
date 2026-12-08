@@ -60,8 +60,11 @@ export function cleanStrayArtifacts(str: string): string {
   res = res.replace(/[\u2500-\u257F\u2580-\u259F\u2758-\u275E\uFFE8\u00A6\u01C0-\u01C3\u23D0\u23B8\u23B9\uFE31-\uFE34\uFF5C\uFFED\uFFEE]/g, '');
 
   // 5. Remove pipes/bars adjacent to math delimiters: "$ |", "| $", "$|", "|$", "$$ |", "| $$"
+  // Protect valid LaTeX \left| and \right| before stripping stray pipes adjacent to $
+  res = res.replace(/\\(left|right|middle|big|Big|bigg|Bigg)\s*\|/g, '\\$1__LATEX_VBAR__');
   res = res.replace(new RegExp(`\\$\\$?\\s*${VBAR_REGEX_STR}+`, 'g'), (m) => m.replace(new RegExp(VBAR_REGEX_STR, 'g'), '').trim());
   res = res.replace(new RegExp(`${VBAR_REGEX_STR}+\\s*\\$\\$?`, 'g'), (m) => m.replace(new RegExp(VBAR_REGEX_STR, 'g'), '').trim());
+  res = res.replace(/__LATEX_VBAR__/g, '|');
 
   // 6. Remove pipes after/before differential terms e.g. "dx . |", "dx.|", "dx |", "dt . |", "dy |"
   res = res.replace(new RegExp(`\\b(d[xyztuvw])\\s*(\\.*)\\s*${VBAR_REGEX_STR}+`, 'gi'), '$1$2');

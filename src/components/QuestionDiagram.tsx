@@ -172,6 +172,32 @@ import {
   DiagramDe15CubicCircleP3Q5,
   DiagramDe15MachineP3Q6,
 } from './DiagramDe15';
+import {
+  DiagramDe16CubeP1Q3,
+  DiagramDe16GraphP1Q5,
+  DiagramDe16BBTP1Q7,
+  DiagramDe16TableP1Q10,
+  DiagramDe16GraphP2Q1,
+  DiagramDe16GraphP2Q2,
+  DiagramDe16CubeP2Q4,
+  DiagramDe16LandP3Q1,
+  DiagramDe16TetrahedronP3Q3,
+  DiagramDe16HyperbolaP3Q6,
+} from './DiagramDe16';
+import {
+  DiagramDe17GraphP1Q2,
+  DiagramDe17GraphP1Q4,
+  DiagramDe17BBTP1Q6,
+  DiagramDe17TableP1Q8,
+  DiagramDe17GraphP1Q12,
+  DiagramDe17SignTableP2Q2,
+  DiagramDe17PyramidP2Q3,
+  DiagramDe17HistogramP2Q4,
+  DiagramDe17ParabolaP3Q2,
+  DiagramDe17CubeP3Q3,
+  DiagramDe17ColorCubesP3Q5,
+  DiagramDe17ConeCylindersP3Q6,
+} from './DiagramDe17';
 
 interface QuestionDiagramProps {
   type?: string;
@@ -546,6 +572,50 @@ export const QuestionDiagram: React.FC<QuestionDiagramProps> = ({ type, imageUrl
         return <DiagramDe15CubicCircleP3Q5 />;
       case 'DE15_MACHINE_P3_Q6':
         return <DiagramDe15MachineP3Q6 />;
+      case 'DE16_CUBE_P1_Q3':
+        return <DiagramDe16CubeP1Q3 />;
+      case 'DE16_GRAPH_P1_Q5':
+        return <DiagramDe16GraphP1Q5 />;
+      case 'DE16_BBT_P1_Q7':
+        return <DiagramDe16BBTP1Q7 />;
+      case 'DE16_TABLE_P1_Q10':
+        return <DiagramDe16TableP1Q10 />;
+      case 'DE16_GRAPH_P2_Q1':
+        return <DiagramDe16GraphP2Q1 />;
+      case 'DE16_GRAPH_P2_Q2':
+        return <DiagramDe16GraphP2Q2 />;
+      case 'DE16_CUBE_P2_Q4':
+        return <DiagramDe16CubeP2Q4 />;
+      case 'DE16_LAND_P3_Q1':
+        return <DiagramDe16LandP3Q1 />;
+      case 'DE16_TETRAHEDRON_P3_Q3':
+        return <DiagramDe16TetrahedronP3Q3 />;
+      case 'DE16_HYPERBOLA_P3_Q6':
+        return <DiagramDe16HyperbolaP3Q6 />;
+      case 'DE17_GRAPH_P1_Q2':
+        return <DiagramDe17GraphP1Q2 />;
+      case 'DE17_GRAPH_P1_Q4':
+        return <DiagramDe17GraphP1Q4 />;
+      case 'DE17_BBT_P1_Q6':
+        return <DiagramDe17BBTP1Q6 />;
+      case 'DE17_TABLE_P1_Q8':
+        return <DiagramDe17TableP1Q8 />;
+      case 'DE17_GRAPH_P1_Q12':
+        return <DiagramDe17GraphP1Q12 />;
+      case 'DE17_SIGN_TABLE_P2_Q2':
+        return <DiagramDe17SignTableP2Q2 />;
+      case 'DE17_PYRAMID_P2_Q3':
+        return <DiagramDe17PyramidP2Q3 />;
+      case 'DE17_HISTOGRAM_P2_Q4':
+        return <DiagramDe17HistogramP2Q4 />;
+      case 'DE17_PARABOLA_P3_Q2':
+        return <DiagramDe17ParabolaP3Q2 />;
+      case 'DE17_CUBE_P3_Q3':
+        return <DiagramDe17CubeP3Q3 />;
+      case 'DE17_COLOR_CUBES_P3_Q5':
+        return <DiagramDe17ColorCubesP3Q5 />;
+      case 'DE17_CONE_CYLINDERS_P3_Q6':
+        return <DiagramDe17ConeCylindersP3Q6 />;
       case 'PRISM':
       case 'HINH_LANG_TRU':
       case 'LANG_TRU':

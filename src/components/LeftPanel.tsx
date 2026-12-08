@@ -1,5 +1,23 @@
-import React from 'react';
-import { BookOpen, Trophy, Play, CheckCircle2, FileUp, Eye, RotateCcw, Award, Volume2, VolumeX } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  BookOpen,
+  Trophy,
+  Play,
+  CheckCircle2,
+  FileUp,
+  Eye,
+  RotateCcw,
+  Award,
+  Volume2,
+  VolumeX,
+  Users,
+  BarChart3,
+  UserCheck,
+  FileText,
+  ChevronDown,
+  ChevronUp,
+  Share2,
+} from 'lucide-react';
 import { UserAnswers, ExamRecord, Question } from '../types';
 import { PWAInstallButton } from './PWAWidgets';
 
@@ -19,6 +37,13 @@ interface LeftPanelProps {
   isSoundEnabled?: boolean;
   onOpenWordImport: () => void;
   onOpenExamBank?: () => void;
+  onOpenClassList?: () => void;
+  onOpenStatistics?: (tab: 'BY_STUDENT' | 'BY_EXAM') => void;
+  onOpenShareClassroom?: () => void;
+  isLiveConnected?: boolean;
+  studentCount?: number;
+  classCount?: number;
+  submissionCount?: number;
   currentExamTitle?: string;
   userAnswers: UserAnswers;
   questions: Question[];
@@ -47,6 +72,12 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
   isSoundEnabled = true,
   onOpenWordImport,
   onOpenExamBank,
+  onOpenClassList,
+  onOpenStatistics,
+  onOpenShareClassroom,
+  isLiveConnected = false,
+  studentCount = 0,
+  submissionCount = 0,
   userAnswers,
   questions,
   isSubmitted = false,
@@ -57,6 +88,8 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
   violationCount = 0,
   onOpenViolationLogs,
 }) => {
+  const [isStatsMenuExpanded, setIsStatsMenuExpanded] = useState(true);
+
   // Format seconds to MM:SS
   const minutes = Math.floor(timeRemainingSeconds / 60);
   const seconds = timeRemainingSeconds % 60;
@@ -133,6 +166,21 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
 
         {/* Vertical Action Buttons */}
         <div className="flex flex-col gap-2.5 pt-0.5">
+          {/* Button: GỬI LINK KHỐI 12 & ĐỒNG BỘ TỨC THÌ */}
+          {onOpenShareClassroom && (
+            <button
+              onClick={onOpenShareClassroom}
+              className="w-full py-2.5 px-3.5 rounded-xl font-extrabold text-white text-xs tracking-wider uppercase bg-gradient-to-r from-[#059669] via-[#10b981] to-[#047857] hover:brightness-110 active:scale-[0.98] transition-all shadow-md border border-emerald-300/70 cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
+              title="Lấy link gửi cho học sinh khối 12 làm bài và đồng bộ kết quả tức thì về máy"
+            >
+              <Share2 size={15} className="text-amber-200 shrink-0" />
+              <span>GỬI LINK KHỐI 12 (LIVE)</span>
+              {isLiveConnected && (
+                <span className="w-2 h-2 rounded-full bg-amber-300 animate-ping shrink-0" />
+              )}
+            </button>
+          )}
+
           {/* Button: NGÂN HÀNG ĐỀ */}
           {onOpenExamBank && (
             <button
@@ -142,6 +190,75 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
               <BookOpen size={15} className="text-amber-300 shrink-0" />
               <span>NGÂN HÀNG ĐỀ ({examHistory.length})</span>
             </button>
+          )}
+
+          {/* Button: DANH SÁCH LỚP */}
+          {onOpenClassList && (
+            <button
+              onClick={onOpenClassList}
+              className="w-full py-2.5 px-3.5 rounded-xl font-bold text-white text-xs tracking-wider uppercase bg-gradient-to-b from-[#0d9488] to-[#0f766e] hover:brightness-110 active:scale-[0.98] transition-all shadow-md border border-teal-400/50 cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
+            >
+              <Users size={15} className="text-amber-300 shrink-0" />
+              <span>
+                DANH SÁCH LỚP{studentCount > 0 ? ` (${studentCount} HS)` : ''}
+              </span>
+            </button>
+          )}
+
+          {/* Section: THỐNG KÊ (with 2 sub-items inside) */}
+          {onOpenStatistics && (
+            <div className="rounded-xl border border-amber-400/50 bg-[#0a1630] overflow-hidden shadow-md">
+              <div className="flex items-center">
+                <button
+                  type="button"
+                  onClick={() => onOpenStatistics('BY_STUDENT')}
+                  className="flex-1 py-2.5 pl-3.5 pr-2 font-extrabold text-amber-300 text-xs tracking-wider uppercase bg-gradient-to-r from-[#1e293b] to-[#0f172a] hover:brightness-110 transition-all cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
+                >
+                  <BarChart3 size={15} className="text-amber-400 shrink-0" />
+                  <span>
+                    THỐNG KÊ{submissionCount > 0 ? ` (${submissionCount})` : ''}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsStatsMenuExpanded((prev) => !prev)}
+                  className="px-2.5 py-2.5 bg-[#0f172a] hover:bg-[#1e293b] text-amber-300 border-l border-[#1e345e] cursor-pointer transition"
+                  title="Đóng/Mở các mục con trong Thống kê"
+                >
+                  {isStatsMenuExpanded ? (
+                    <ChevronUp size={15} />
+                  ) : (
+                    <ChevronDown size={15} />
+                  )}
+                </button>
+              </div>
+
+              {isStatsMenuExpanded && (
+                <div className="p-2 bg-[#060e21] border-t border-[#1e345e] flex flex-col gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onOpenStatistics('BY_STUDENT')}
+                    className="w-full py-2 px-2.5 rounded-lg bg-[#0c1b3a] hover:bg-[#142a58] border border-amber-400/30 hover:border-amber-400 text-left text-[11px] font-bold text-slate-100 flex items-center gap-2 transition cursor-pointer"
+                  >
+                    <UserCheck size={14} className="text-amber-400 shrink-0" />
+                    <span className="leading-tight">
+                      Kết quả làm bài theo từng học sinh
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onOpenStatistics('BY_EXAM')}
+                    className="w-full py-2 px-2.5 rounded-lg bg-[#0c1b3a] hover:bg-[#142a58] border border-cyan-400/30 hover:border-cyan-400 text-left text-[11px] font-bold text-slate-100 flex items-center gap-2 transition cursor-pointer"
+                  >
+                    <FileText size={14} className="text-cyan-400 shrink-0" />
+                    <span className="leading-tight">
+                      Kết quả làm bài của từng đề
+                    </span>
+                  </button>
+                </div>
+              )}
+            </div>
           )}
 
           {/* Button: LEADERBOARD */}

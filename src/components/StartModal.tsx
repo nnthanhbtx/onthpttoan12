@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { BookOpen, ShieldCheck, Lock } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { BookOpen, ShieldCheck, Lock, Users } from 'lucide-react';
+import { StudentRecord } from '../types';
 
 interface StartModalProps {
   isOpen: boolean;
@@ -8,8 +9,11 @@ interface StartModalProps {
   currentExamTitle?: string;
   totalQuestions?: number;
   onOpenExamBank?: () => void;
+  onOpenClassList?: () => void;
   initialName?: string;
   initialClassName?: string;
+  classes?: string[];
+  students?: StudentRecord[];
 }
 
 export const StartModal: React.FC<StartModalProps> = ({
@@ -19,8 +23,11 @@ export const StartModal: React.FC<StartModalProps> = ({
   currentExamTitle = 'Đề 01',
   totalQuestions = 22,
   onOpenExamBank,
+  onOpenClassList,
   initialName = '',
   initialClassName = '',
+  classes = [],
+  students = [],
 }) => {
   const [name, setName] = useState(initialName);
   const [className, setClassName] = useState(initialClassName);
@@ -28,11 +35,27 @@ export const StartModal: React.FC<StartModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
-      if (initialName && !name) setName(initialName);
-      if (initialClassName && !className) setClassName(initialClassName);
+      if (initialName) setName(initialName);
+      if (initialClassName) setClassName(initialClassName);
       setError('');
     }
   }, [isOpen, initialName, initialClassName]);
+
+  const availableClasses = useMemo(() => {
+    const set = new Set<string>();
+    classes.forEach((c) => c.trim() && set.add(c.trim()));
+    students.forEach((s) => s.className?.trim() && set.add(s.className.trim()));
+    return Array.from(set).sort((a, b) =>
+      a.localeCompare(b, 'vi', { numeric: true })
+    );
+  }, [classes, students]);
+
+  const studentsInSelectedClass = useMemo(() => {
+    if (!className.trim()) return students;
+    return students.filter(
+      (s) => s.className.trim().toLowerCase() === className.trim().toLowerCase()
+    );
+  }, [students, className]);
 
   if (!isOpen) return null;
 
@@ -47,7 +70,7 @@ export const StartModal: React.FC<StartModalProps> = ({
       return;
     }
     setError('');
-    onStart(name.trim(), className.trim());
+    onStart(name.trim(), className.trim().toUpperCase());
   };
 
   return (
@@ -65,7 +88,7 @@ export const StartModal: React.FC<StartModalProps> = ({
             THÔNG TIN THÍ SINH
           </h2>
           <p className="text-xs font-semibold text-slate-900/80 text-center mt-1">
-            Vui lòng điền thông tin trước khi bắt đầu làm bài
+            Vui lòng điền hoặc chọn học sinh từ danh sách lớp để làm bài
           </p>
         </div>
 
@@ -103,30 +126,77 @@ export const StartModal: React.FC<StartModalProps> = ({
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
             <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs sm:text-sm font-semibold text-slate-300">
+                  Lớp học *
+                </label>
+                {onOpenClassList && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenClassList();
+                    }}
+                    className="text-[11px] font-bold text-amber-300 hover:underline flex items-center gap-1 cursor-pointer"
+                  >
+                    <Users size={12} />
+                    <span>Mở Danh sách lớp</span>
+                  </button>
+                )}
+              </div>
+              <input
+                type="text"
+                list="start-modal-class-list"
+                value={className}
+                onChange={(e) => setClassName(e.target.value)}
+                className="w-full bg-[#1e293b] border border-slate-600 rounded-lg px-3.5 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400 transition-all"
+                placeholder="Nhập hoặc chọn lớp (Ví dụ: 12A1)"
+              />
+              <datalist id="start-modal-class-list">
+                {availableClasses.map((cls) => (
+                  <option key={cls} value={cls} />
+                ))}
+              </datalist>
+              {availableClasses.length > 0 && (
+                <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
+                  {availableClasses.slice(0, 6).map((cls) => (
+                    <button
+                      key={cls}
+                      type="button"
+                      onClick={() => setClassName(cls)}
+                      className={`px-2 py-0.5 rounded text-[11px] font-bold border cursor-pointer transition ${
+                        className.trim().toLowerCase() === cls.toLowerCase()
+                          ? 'bg-amber-400 text-slate-950 border-amber-300'
+                          : 'bg-[#09132c] text-slate-300 border-[#1e345e] hover:border-amber-400/50'
+                      }`}
+                    >
+                      {cls}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div>
               <label className="block text-xs sm:text-sm font-semibold text-slate-300 mb-1">
                 Họ và tên thí sinh *
               </label>
               <input
                 type="text"
+                list="start-modal-student-list"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="w-full bg-[#1e293b] border border-slate-600 rounded-lg px-3.5 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400 transition-all"
-                placeholder="Nhập họ và tên..."
+                placeholder="Nhập hoặc chọn tên học sinh..."
                 autoFocus
               />
-            </div>
-
-            <div>
-              <label className="block text-xs sm:text-sm font-semibold text-slate-300 mb-1">
-                Lớp học *
-              </label>
-              <input
-                type="text"
-                value={className}
-                onChange={(e) => setClassName(e.target.value)}
-                className="w-full bg-[#1e293b] border border-slate-600 rounded-lg px-3.5 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400 transition-all"
-                placeholder="Ví dụ: 12A1"
-              />
+              <datalist id="start-modal-student-list">
+                {studentsInSelectedClass.map((st) => (
+                  <option key={st.id} value={st.name}>
+                    Lớp {st.className}
+                  </option>
+                ))}
+              </datalist>
             </div>
 
             {/* Strict Exam Rules Notice */}

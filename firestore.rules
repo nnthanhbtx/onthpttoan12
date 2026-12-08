@@ -1,0 +1,222 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 & Phase 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'nnthanhbtx@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Validation Blueprint for ExamSubmission
+    function isValidExamSubmission(data) {
+      return data.keys().hasAll([
+        'submissionId',
+        'authorUid',
+        'classroomCode',
+        'playerName',
+        'className',
+        'examId',
+        'examTitle',
+        'score',
+        'partIScore',
+        'partIIScore',
+        'partIIIScore',
+        'totalCorrectPartI',
+        'totalCorrectPartII',
+        'totalCorrectPartIII',
+        'timeSpentSeconds',
+        'violationCount',
+        'submittedAtMs',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'submissionId',
+        'authorUid',
+        'classroomCode',
+        'playerName',
+        'className',
+        'examId',
+        'examTitle',
+        'score',
+        'partIScore',
+        'partIIScore',
+        'partIIIScore',
+        'totalCorrectPartI',
+        'totalCorrectPartII',
+        'totalCorrectPartIII',
+        'timeSpentSeconds',
+        'violationCount',
+        'submittedAtMs',
+        'createdAt'
+      ]) &&
+      isValidId(data.submissionId) &&
+      isValidId(data.authorUid) &&
+      data.authorUid == request.auth.uid &&
+      data.classroomCode is string &&
+      data.classroomCode.size() >= 1 &&
+      data.classroomCode.size() <= 64 &&
+      data.classroomCode.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.playerName is string &&
+      data.playerName.size() >= 1 &&
+      data.playerName.size() <= 120 &&
+      data.className is string &&
+      data.className.size() >= 1 &&
+      data.className.size() <= 40 &&
+      data.examId is number &&
+      data.examId >= 1 &&
+      data.examTitle is string &&
+      data.examTitle.size() >= 1 &&
+      data.examTitle.size() <= 120 &&
+      data.score is number &&
+      data.score >= 0 &&
+      data.score <= 10 &&
+      data.partIScore is number &&
+      data.partIScore >= 0 &&
+      data.partIScore <= 3 &&
+      data.partIIScore is number &&
+      data.partIIScore >= 0 &&
+      data.partIIScore <= 4 &&
+      data.partIIIScore is number &&
+      data.partIIIScore >= 0 &&
+      data.partIIIScore <= 3 &&
+      data.totalCorrectPartI is number &&
+      data.totalCorrectPartI >= 0 &&
+      data.totalCorrectPartI <= 12 &&
+      data.totalCorrectPartII is number &&
+      data.totalCorrectPartII >= 0 &&
+      data.totalCorrectPartII <= 4 &&
+      data.totalCorrectPartIII is number &&
+      data.totalCorrectPartIII >= 0 &&
+      data.totalCorrectPartIII <= 6 &&
+      data.timeSpentSeconds is number &&
+      data.timeSpentSeconds >= 0 &&
+      data.timeSpentSeconds <= 10800 &&
+      data.violationCount is number &&
+      data.violationCount >= 0 &&
+      data.violationCount <= 100 &&
+      data.submittedAtMs is number &&
+      data.submittedAtMs > 0 &&
+      data.createdAt == request.time;
+    }
+
+    // Validation Blueprint for StudentRoster
+    function isValidStudentRoster(data) {
+      return data.keys().hasAll([
+        'studentId',
+        'authorUid',
+        'classroomCode',
+        'name',
+        'className',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'studentId',
+        'authorUid',
+        'classroomCode',
+        'name',
+        'className',
+        'createdAt'
+      ]) &&
+      isValidId(data.studentId) &&
+      isValidId(data.authorUid) &&
+      data.authorUid == request.auth.uid &&
+      data.classroomCode is string &&
+      data.classroomCode.size() >= 1 &&
+      data.classroomCode.size() <= 64 &&
+      data.classroomCode.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.name is string &&
+      data.name.size() >= 1 &&
+      data.name.size() <= 120 &&
+      data.className is string &&
+      data.className.size() >= 1 &&
+      data.className.size() <= 40 &&
+      data.createdAt == request.time;
+    }
+
+    // Collection: /examSubmissions/{submissionId}
+    match /examSubmissions/{submissionId} {
+      allow get: if isSignedIn() && isValidId(submissionId) && (
+        existing().authorUid == request.auth.uid ||
+        existing().classroomCode == 'KHOI12_2027' ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        existing().classroomCode == 'KHOI12_2027' ||
+        existing().authorUid == request.auth.uid
+      );
+
+      allow create: if isVerifiedUser() &&
+        isValidId(submissionId) &&
+        incoming().submissionId == submissionId &&
+        isValidExamSubmission(incoming());
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser() && isValidId(submissionId) && (
+        existing().authorUid == request.auth.uid ||
+        isAdmin()
+      );
+    }
+
+    // Collection: /studentRoster/{studentId}
+    match /studentRoster/{studentId} {
+      allow get: if isSignedIn() && isValidId(studentId) && (
+        existing().authorUid == request.auth.uid ||
+        existing().classroomCode == 'KHOI12_2027' ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        existing().classroomCode == 'KHOI12_2027' ||
+        existing().authorUid == request.auth.uid
+      );
+
+      allow create: if isVerifiedUser() &&
+        isValidId(studentId) &&
+        incoming().studentId == studentId &&
+        isValidStudentRoster(incoming());
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser() && isValidId(studentId) && (
+        existing().authorUid == request.auth.uid ||
+        isAdmin()
+      );
+    }
+
+    // Collection: /admins/{adminId}
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+  }
+}

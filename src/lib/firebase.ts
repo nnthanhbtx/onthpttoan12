@@ -1,0 +1,286 @@
+import { initializeApp } from 'firebase/app';
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signOut,
+  onAuthStateChanged,
+  User,
+} from 'firebase/auth';
+import {
+  getFirestore,
+  doc,
+  setDoc,
+  deleteDoc,
+  collection,
+  query,
+  where,
+  limit,
+  onSnapshot,
+  getDocFromServer,
+  serverTimestamp,
+} from 'firebase/firestore';
+import firebaseConfig from '../../firebase-applet-config.json';
+import { LeaderboardEntry, StudentRecord } from '../types';
+
+const app = initializeApp(firebaseConfig);
+export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const auth = getAuth(app);
+
+export const CLASSROOM_CODE = 'KHOI12_2027';
+
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
+}
+
+export interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId?: string | null;
+    email?: string | null;
+    emailVerified?: boolean | null;
+    isAnonymous?: boolean | null;
+    tenantId?: string | null;
+    providerInfo?: {
+      providerId?: string | null;
+      email?: string | null;
+    }[];
+  };
+}
+
+export function handleFirestoreError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null
+): never {
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: auth.currentUser?.uid,
+      email: auth.currentUser?.email,
+      emailVerified: auth.currentUser?.emailVerified,
+      isAnonymous: auth.currentUser?.isAnonymous,
+      tenantId: auth.currentUser?.tenantId,
+      providerInfo:
+        auth.currentUser?.providerData?.map((provider) => ({
+          providerId: provider.providerId,
+          email: provider.email,
+        })) || [],
+    },
+    operationType,
+    path,
+  };
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
+// Validate connection to Firestore on startup
+async function testConnection() {
+  try {
+    await getDocFromServer(doc(db, 'test', 'connection'));
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message.includes('the client is offline')
+    ) {
+      console.error('Please check your Firebase configuration.');
+    }
+  }
+}
+testConnection();
+
+export function sanitizeFirestoreId(rawId: string): string {
+  const cleaned = String(rawId || '')
+    .replace(/[^a-zA-Z0-9_\-]/g, '_')
+    .slice(0, 120);
+  return cleaned || `id_${Date.now()}`;
+}
+
+export async function signInWithGooglePopup(): Promise<User | null> {
+  const provider = new GoogleAuthProvider();
+  const res = await signInWithPopup(auth, provider);
+  return res.user;
+}
+
+export async function signOutFirebase(): Promise<void> {
+  await signOut(auth);
+}
+
+export { onAuthStateChanged };
+export type { User };
+
+export async function saveSubmissionToFirestore(
+  entry: LeaderboardEntry
+): Promise<void> {
+  const currentUser = auth.currentUser;
+  if (!currentUser || !currentUser.emailVerified) return;
+
+  const submissionId = sanitizeFirestoreId(
+    entry.id || `sub_${entry.date || Date.now()}_${Math.random().toString(36).slice(2, 7)}`
+  );
+  const path = `examSubmissions/${submissionId}`;
+
+  const payload = {
+    submissionId,
+    authorUid: currentUser.uid,
+    classroomCode: CLASSROOM_CODE,
+    playerName: String(entry.playerName || 'Học sinh').trim().slice(0, 120),
+    className: String(entry.className || '12A1').trim().toUpperCase().slice(0, 40),
+    examId: Math.max(1, Number(entry.examId || 1)),
+    examTitle: String(entry.examTitle || 'Đề 01').trim().slice(0, 120),
+    score: Math.min(10, Math.max(0, Number(entry.score || 0))),
+    partIScore: Math.min(3, Math.max(0, Number(entry.partIScore ?? 0))),
+    partIIScore: Math.min(4, Math.max(0, Number(entry.partIIScore ?? 0))),
+    partIIIScore: Math.min(3, Math.max(0, Number(entry.partIIIScore ?? 0))),
+    totalCorrectPartI: Math.min(12, Math.max(0, Number(entry.totalCorrectPartI ?? 0))),
+    totalCorrectPartII: Math.min(4, Math.max(0, Number(entry.totalCorrectPartII ?? 0))),
+    totalCorrectPartIII: Math.min(6, Math.max(0, Number(entry.totalCorrectPartIII ?? 0))),
+    timeSpentSeconds: Math.min(10800, Math.max(0, Math.round(Number(entry.timeSpentSeconds || 0)))),
+    violationCount: Math.min(100, Math.max(0, Math.round(Number(entry.violationCount || 0)))),
+    submittedAtMs: Math.max(1, Math.round(Number(entry.date || Date.now()))),
+    createdAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(doc(db, 'examSubmissions', submissionId), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function saveStudentToFirestore(
+  student: StudentRecord
+): Promise<void> {
+  const currentUser = auth.currentUser;
+  if (!currentUser || !currentUser.emailVerified) return;
+
+  const studentId = sanitizeFirestoreId(student.id);
+  const path = `studentRoster/${studentId}`;
+
+  const payload = {
+    studentId,
+    authorUid: currentUser.uid,
+    classroomCode: CLASSROOM_CODE,
+    name: String(student.name || 'Học sinh').trim().slice(0, 120),
+    className: String(student.className || '12A1').trim().toUpperCase().slice(0, 40),
+    createdAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(doc(db, 'studentRoster', studentId), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function deleteStudentFromFirestore(
+  studentId: string
+): Promise<void> {
+  const currentUser = auth.currentUser;
+  if (!currentUser || !currentUser.emailVerified) return;
+
+  const cleanId = sanitizeFirestoreId(studentId);
+  const path = `studentRoster/${cleanId}`;
+
+  try {
+    await deleteDoc(doc(db, 'studentRoster', cleanId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function deleteSubmissionFromFirestore(
+  submissionId: string
+): Promise<void> {
+  const currentUser = auth.currentUser;
+  if (!currentUser || !currentUser.emailVerified) return;
+
+  const cleanId = sanitizeFirestoreId(submissionId);
+  const path = `examSubmissions/${cleanId}`;
+
+  try {
+    await deleteDoc(doc(db, 'examSubmissions', cleanId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export function subscribeToFirestoreSubmissions(
+  onUpdate: (entries: LeaderboardEntry[]) => void
+): () => void {
+  const path = 'examSubmissions';
+  const q = query(
+    collection(db, path),
+    where('classroomCode', '==', CLASSROOM_CODE),
+    limit(500)
+  );
+
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list: LeaderboardEntry[] = [];
+      snapshot.forEach((docSnap) => {
+        const d = docSnap.data();
+        list.push({
+          id: d.submissionId || docSnap.id,
+          playerName: d.playerName || 'Học sinh',
+          className: d.className || '12A1',
+          examId: d.examId || 1,
+          examTitle: d.examTitle || 'Đề 01',
+          score: Number(d.score || 0),
+          partIScore: Number(d.partIScore ?? 0),
+          partIIScore: Number(d.partIIScore ?? 0),
+          partIIIScore: Number(d.partIIIScore ?? 0),
+          totalCorrectPartI: Number(d.totalCorrectPartI ?? 0),
+          totalCorrectPartII: Number(d.totalCorrectPartII ?? 0),
+          totalCorrectPartIII: Number(d.totalCorrectPartIII ?? 0),
+          timeSpentSeconds: Number(d.timeSpentSeconds || 0),
+          violationCount: Number(d.violationCount || 0),
+          date: Number(d.submittedAtMs || Date.now()),
+        });
+      });
+      onUpdate(list);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export function subscribeToFirestoreRoster(
+  onUpdate: (students: StudentRecord[]) => void
+): () => void {
+  const path = 'studentRoster';
+  const q = query(
+    collection(db, path),
+    where('classroomCode', '==', CLASSROOM_CODE),
+    limit(500)
+  );
+
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list: StudentRecord[] = [];
+      snapshot.forEach((docSnap) => {
+        const d = docSnap.data();
+        list.push({
+          id: d.studentId || docSnap.id,
+          name: d.name || 'Học sinh',
+          className: d.className || '12A1',
+          createdAt: Date.now(),
+        });
+      });
+      onUpdate(list);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}

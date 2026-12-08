@@ -1,5 +1,6 @@
 import express from 'express';
 import http from 'http';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, Type } from '@google/genai';
@@ -246,6 +247,206 @@ async function startServer() {
   // API Health Check
   app.get('/api/health', (req, res) => {
     res.json({ status: 'ok', hasGeminiKey: !!process.env.GEMINI_API_KEY });
+  });
+
+  // =========================================================================
+  // REAL-TIME GRADE 12 CLASSROOM SYNC RELAY (SSE + REST + DISK CACHE)
+  // Allows zero-login mobile students to push results instantly to teacher
+  // =========================================================================
+  const SYNC_STORE_PATH = path.resolve(process.cwd(), '.classroom-sync-store.json');
+
+  interface SyncStoreData {
+    classes: string[];
+    students: any[];
+    submissions: any[];
+  }
+
+  const loadSyncStore = (): SyncStoreData => {
+    try {
+      if (fs.existsSync(SYNC_STORE_PATH)) {
+        const raw = fs.readFileSync(SYNC_STORE_PATH, 'utf-8');
+        const parsed = JSON.parse(raw);
+        return {
+          classes: Array.isArray(parsed.classes) ? parsed.classes : ['12A1', '12A2', '12A3'],
+          students: Array.isArray(parsed.students) ? parsed.students : [],
+          submissions: Array.isArray(parsed.submissions) ? parsed.submissions : [],
+        };
+      }
+    } catch (e) {}
+    return {
+      classes: ['12A1', '12A2', '12A3'],
+      students: [],
+      submissions: [],
+    };
+  };
+
+  let syncStore: SyncStoreData = loadSyncStore();
+  const sseClients = new Set<express.Response>();
+
+  const persistSyncStore = () => {
+    try {
+      fs.writeFileSync(SYNC_STORE_PATH, JSON.stringify(syncStore, null, 2), 'utf-8');
+    } catch (e) {}
+  };
+
+  const broadcastSyncEvent = (eventType: string, payload: any) => {
+    const dataStr = JSON.stringify({ type: eventType, payload, timestamp: Date.now() });
+    sseClients.forEach((client) => {
+      try {
+        client.write(`data: ${dataStr}\n\n`);
+      } catch {
+        sseClients.delete(client);
+      }
+    });
+  };
+
+  // SSE Live Stream for Instant Teacher Dashboard Updates
+  app.get('/api/classroom-sync/stream', (req, res) => {
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders?.();
+
+    // Send initial snapshot immediately upon connect
+    res.write(
+      `data: ${JSON.stringify({
+        type: 'SNAPSHOT',
+        payload: syncStore,
+        timestamp: Date.now(),
+      })}\n\n`
+    );
+
+    sseClients.add(res);
+
+    const keepAlive = setInterval(() => {
+      try {
+        res.write(': keep-alive\n\n');
+      } catch {
+        clearInterval(keepAlive);
+        sseClients.delete(res);
+      }
+    }, 20000);
+
+    req.on('close', () => {
+      clearInterval(keepAlive);
+      sseClients.delete(res);
+    });
+  });
+
+  // Get full classroom sync state
+  app.get('/api/classroom-sync/state', (_req, res) => {
+    res.json(syncStore);
+  });
+
+  // Submit an exam result from any student device
+  app.post('/api/classroom-sync/submit', (req, res) => {
+    try {
+      const entry = req.body;
+      if (!entry || !entry.playerName) {
+        return res.status(400).json({ error: 'Thiếu thông tin học sinh.' });
+      }
+      const submissionId =
+        String(entry.id || `sub_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`).replace(
+          /[^a-zA-Z0-9_\-]/g,
+          '_'
+        );
+      const className = String(entry.className || '12A1').trim().toUpperCase();
+      const playerName = String(entry.playerName).trim();
+
+      const record = {
+        ...entry,
+        id: submissionId,
+        playerName,
+        className,
+        date: Number(entry.date || Date.now()),
+      };
+
+      // Deduplicate by id
+      if (!syncStore.submissions.some((s) => s.id === submissionId)) {
+        syncStore.submissions = [record, ...syncStore.submissions].slice(0, 2000);
+      }
+
+      // Ensure class exists
+      if (!syncStore.classes.some((c) => c.toLowerCase() === className.toLowerCase())) {
+        syncStore.classes.push(className);
+      }
+
+      // Ensure student exists in roster
+      const studentExists = syncStore.students.some(
+        (st) =>
+          String(st.name || '').trim().toLowerCase() === playerName.toLowerCase() &&
+          String(st.className || '').trim().toLowerCase() === className.toLowerCase()
+      );
+      if (!studentExists) {
+        syncStore.students.push({
+          id: `st_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          name: playerName,
+          className,
+          createdAt: Date.now(),
+        });
+      }
+
+      persistSyncStore();
+      broadcastSyncEvent('SUBMISSION_ADDED', {
+        submission: record,
+        store: syncStore,
+      });
+
+      return res.json({ ok: true, submission: record });
+    } catch (e: any) {
+      return res.status(500).json({ error: e.message || 'Lỗi đồng bộ kết quả.' });
+    }
+  });
+
+  // Sync classes & student roster changes (add student, batch add, add class)
+  app.post('/api/classroom-sync/roster', (req, res) => {
+    try {
+      const { classes, students } = req.body || {};
+      if (Array.isArray(classes)) {
+        classes.forEach((cls: string) => {
+          const clean = String(cls || '').trim().toUpperCase();
+          if (clean && !syncStore.classes.some((c) => c.toLowerCase() === clean.toLowerCase())) {
+            syncStore.classes.push(clean);
+          }
+        });
+      }
+      if (Array.isArray(students)) {
+        students.forEach((st: any) => {
+          const name = String(st?.name || '').trim();
+          const className = String(st?.className || '12A1').trim().toUpperCase();
+          if (!name) return;
+          const exists = syncStore.students.some(
+            (item) =>
+              String(item.name || '').trim().toLowerCase() === name.toLowerCase() &&
+              String(item.className || '').trim().toLowerCase() === className.toLowerCase()
+          );
+          if (!exists) {
+            syncStore.students.push({
+              id: String(st.id || `st_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`).replace(
+                /[^a-zA-Z0-9_\-]/g,
+                '_'
+              ),
+              name,
+              className,
+              createdAt: Number(st.createdAt || Date.now()),
+            });
+          }
+        });
+      }
+      persistSyncStore();
+      broadcastSyncEvent('ROSTER_UPDATED', syncStore);
+      return res.json({ ok: true, store: syncStore });
+    } catch (e: any) {
+      return res.status(500).json({ error: e.message || 'Lỗi đồng bộ danh sách lớp.' });
+    }
+  });
+
+  // Clear submissions
+  app.post('/api/classroom-sync/clear-submissions', (_req, res) => {
+    syncStore.submissions = [];
+    persistSyncStore();
+    broadcastSyncEvent('SUBMISSIONS_CLEARED', syncStore);
+    res.json({ ok: true });
   });
 
   // API: AI Generate Similar Exam

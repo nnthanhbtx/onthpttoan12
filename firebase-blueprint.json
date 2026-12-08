@@ -1,0 +1,186 @@
+{
+  "entities": {
+    "ExamSubmission": {
+      "title": "ExamSubmission",
+      "description": "Represents a student's completed exam submission record synced across devices.",
+      "type": "object",
+      "properties": {
+        "submissionId": {
+          "type": "string",
+          "description": "Unique identifier for the submission.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who saved this record.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "classroomCode": {
+          "type": "string",
+          "description": "Shared classroom code for Grade 12 (e.g. KHOI12_2027).",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerName": {
+          "type": "string",
+          "description": "Full name of the student.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "className": {
+          "type": "string",
+          "description": "Class name of the student (e.g. 12A1).",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "examId": {
+          "type": "number",
+          "description": "Numeric identifier of the exam."
+        },
+        "examTitle": {
+          "type": "string",
+          "description": "Title of the exam (e.g. Đề 17).",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "score": {
+          "type": "number",
+          "description": "Total exam score out of 10."
+        },
+        "partIScore": {
+          "type": "number",
+          "description": "Part I score out of 3.0."
+        },
+        "partIIScore": {
+          "type": "number",
+          "description": "Part II score out of 4.0."
+        },
+        "partIIIScore": {
+          "type": "number",
+          "description": "Part III score out of 3.0."
+        },
+        "totalCorrectPartI": {
+          "type": "number",
+          "description": "Number of correct answers in Part I."
+        },
+        "totalCorrectPartII": {
+          "type": "number",
+          "description": "Number of fully correct questions in Part II."
+        },
+        "totalCorrectPartIII": {
+          "type": "number",
+          "description": "Number of correct answers in Part III."
+        },
+        "timeSpentSeconds": {
+          "type": "number",
+          "description": "Time spent in seconds."
+        },
+        "violationCount": {
+          "type": "number",
+          "description": "Number of anti-cheat violations recorded."
+        },
+        "submittedAtMs": {
+          "type": "number",
+          "description": "Client timestamp in milliseconds when the exam was submitted."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the document was created."
+        }
+      },
+      "required": [
+        "submissionId",
+        "authorUid",
+        "classroomCode",
+        "playerName",
+        "className",
+        "examId",
+        "examTitle",
+        "score",
+        "partIScore",
+        "partIIScore",
+        "partIIIScore",
+        "totalCorrectPartI",
+        "totalCorrectPartII",
+        "totalCorrectPartIII",
+        "timeSpentSeconds",
+        "violationCount",
+        "submittedAtMs",
+        "createdAt"
+      ]
+    },
+    "StudentRoster": {
+      "title": "StudentRoster",
+      "description": "Represents a registered student in the Grade 12 class list.",
+      "type": "object",
+      "properties": {
+        "studentId": {
+          "type": "string",
+          "description": "Unique identifier for the student record.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who registered the student.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "classroomCode": {
+          "type": "string",
+          "description": "Shared classroom code for Grade 12.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Student full name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "className": {
+          "type": "string",
+          "description": "Student class name (e.g. 12A1).",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the student was added."
+        }
+      },
+      "required": [
+        "studentId",
+        "authorUid",
+        "classroomCode",
+        "name",
+        "className",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/examSubmissions/{submissionId}": {
+      "schema": {
+        "$ref": "#/entities/ExamSubmission"
+      },
+      "description": "Stores real-time exam submissions from Grade 12 students."
+    },
+    "/studentRoster/{studentId}": {
+      "schema": {
+        "$ref": "#/entities/StudentRoster"
+      },
+      "description": "Stores synchronized Grade 12 class roster entries."
+    }
+  }
+}
