@@ -40,6 +40,7 @@ import {
   saveSubmissionToFirestore,
   saveStudentToFirestore,
   deleteStudentFromFirestore,
+  clearAllSubmissionsFromFirestore,
   subscribeToFirestoreSubmissions,
   subscribeToFirestoreRoster,
 } from './lib/firebase';
@@ -1513,16 +1514,32 @@ export default function App() {
     return unsub;
   }, []);
 
-  // 2. Subscribe to Firebase Firestore live collections when authenticated
+  // 2. Subscribe to Firebase Firestore live collections unconditionally once authReady
+  // Works on both onthpttoan12.vercel.app and AI Studio without requiring student/teacher login
   useEffect(() => {
-    if (!authReady || !firebaseUser) return;
+    if (!authReady) return;
 
-    const unsubSubs = subscribeToFirestoreSubmissions((cloudEntries) => {
+    const unsubSubs = subscribeToFirestoreSubmissions((cloudEntries, newlyAdded) => {
+      setIsLiveConnected(true);
       mergeSubmissions(cloudEntries);
+      mergeClasses(
+        cloudEntries
+          .map((e) => e.className || '')
+          .filter(Boolean)
+      );
       setLastSyncedTime(Date.now());
+
+      if (newlyAdded && newlyAdded.length > 0) {
+        const latest = newlyAdded[0];
+        setLiveToastMsg(
+          `🔔 Học sinh ${latest.playerName} (Lớp ${latest.className || '12'}) vừa nộp bài ${latest.examTitle || 'Đề thi'}: ${Number(latest.score || 0).toFixed(2)} điểm!`
+        );
+        setTimeout(() => setLiveToastMsg(''), 6000);
+      }
     });
 
     const unsubRoster = subscribeToFirestoreRoster((cloudStudents) => {
+      setIsLiveConnected(true);
       mergeStudents(cloudStudents);
       mergeClasses(cloudStudents.map((s) => s.className));
       setLastSyncedTime(Date.now());
@@ -1532,10 +1549,9 @@ export default function App() {
       unsubSubs();
       unsubRoster();
     };
-  }, [authReady, firebaseUser?.uid]);
+  }, [authReady]);
 
   // 3. Connect to Real-Time Server-Sent Events (SSE) Classroom Stream (/api/classroom-sync/stream)
-  // This ensures instant <0.5s sync even when students submit without logging into Google
   useEffect(() => {
     let es: EventSource | null = null;
     try {
@@ -1568,11 +1584,7 @@ export default function App() {
                 `🔔 Học sinh ${sub.playerName} (Lớp ${sub.className || '12'}) vừa nộp bài ${sub.examTitle || 'Đề thi'}: ${Number(sub.score || 0).toFixed(2)} điểm!`
               );
               setTimeout(() => setLiveToastMsg(''), 6000);
-
-              // If teacher is signed into Firebase Cloud on this machine, auto-backup the student's submission into Firestore!
-              if (auth.currentUser && auth.currentUser.emailVerified) {
-                saveSubmissionToFirestore(sub).catch(() => {});
-              }
+              saveSubmissionToFirestore(sub).catch(() => {});
             }
           } else if (data.type === 'ROSTER_UPDATED' && data.payload) {
             mergeClasses(data.payload.classes || []);
@@ -1584,7 +1596,7 @@ export default function App() {
         } catch {}
       };
       es.onerror = () => {
-        setIsLiveConnected(false);
+        // On static Vercel hosting, SSE endpoint is not used because Firestore onSnapshot handles live sync
       };
     } catch {}
 
@@ -1602,7 +1614,6 @@ export default function App() {
   };
 
   const handleSyncAllToCloud = async () => {
-    if (!auth.currentUser || !auth.currentUser.emailVerified) return;
     for (const st of students) {
       await saveStudentToFirestore(st).catch(() => {});
     }
@@ -1651,9 +1662,7 @@ export default function App() {
       );
       if (exists) return prev;
       pushRosterToServer([cleanClass], [newRecord]);
-      if (auth.currentUser && auth.currentUser.emailVerified) {
-        saveStudentToFirestore(newRecord).catch(() => {});
-      }
+      saveStudentToFirestore(newRecord).catch(() => {});
       return [...prev, newRecord];
     });
   };
@@ -1686,9 +1695,7 @@ export default function App() {
       });
       if (addedRecords.length > 0) {
         pushRosterToServer([cleanClass], addedRecords);
-        if (auth.currentUser && auth.currentUser.emailVerified) {
-          addedRecords.forEach((r) => saveStudentToFirestore(r).catch(() => {}));
-        }
+        addedRecords.forEach((r) => saveStudentToFirestore(r).catch(() => {}));
       }
       return next;
     });
@@ -1696,9 +1703,7 @@ export default function App() {
 
   const handleDeleteStudent = (studentId: string) => {
     setStudents((prev) => prev.filter((s) => s.id !== studentId));
-    if (auth.currentUser && auth.currentUser.emailVerified) {
-      deleteStudentFromFirestore(studentId).catch(() => {});
-    }
+    deleteStudentFromFirestore(studentId).catch(() => {});
   };
 
   const handleClearAllSubmissions = () => {
@@ -1709,6 +1714,7 @@ export default function App() {
       localStorage.removeItem('quiz_leaderboard');
     } catch (e) {}
     fetch('/api/classroom-sync/clear-submissions', { method: 'POST' }).catch(() => {});
+    clearAllSubmissionsFromFirestore().catch(() => {});
   };
 
   const handleSaveScore = (scoreData: {
@@ -1750,17 +1756,15 @@ export default function App() {
 
     setSubmissionHistory((prev) => [entry, ...prev]);
 
-    // 1. Push immediately to live Classroom Sync Relay so Teacher sees it in <0.5s
+    // 1. Always save directly to Firebase Cloud Firestore (works on onthpttoan12.vercel.app & AI Studio)
+    saveSubmissionToFirestore(entry).catch(() => {});
+
+    // 2. Also push to local server SSE relay if available
     fetch('/api/classroom-sync/submit', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(entry),
     }).catch(() => {});
-
-    // 2. Also save directly to Firebase Firestore if user is authenticated
-    if (auth.currentUser && auth.currentUser.emailVerified) {
-      saveSubmissionToFirestore(entry).catch(() => {});
-    }
   };
 
   // Reset Test for SubmitModal & Control Panel

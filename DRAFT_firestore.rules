@@ -24,14 +24,10 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
-    }
-
-    function isAdmin() {
-      return isVerifiedUser() && (
-        request.auth.token.email == 'nnthanhbtx@gmail.com' ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+    function isValidAuthorUid(uid) {
+      return isValidId(uid) && (
+        (isSignedIn() && uid == request.auth.uid) ||
+        uid == 'PUBLIC_STUDENT_KHOI12'
       );
     }
 
@@ -78,12 +74,9 @@ service cloud.firestore {
         'createdAt'
       ]) &&
       isValidId(data.submissionId) &&
-      isValidId(data.authorUid) &&
-      data.authorUid == request.auth.uid &&
+      isValidAuthorUid(data.authorUid) &&
       data.classroomCode is string &&
-      data.classroomCode.size() >= 1 &&
-      data.classroomCode.size() <= 64 &&
-      data.classroomCode.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.classroomCode == 'KHOI12_2027' &&
       data.playerName is string &&
       data.playerName.size() >= 1 &&
       data.playerName.size() <= 120 &&
@@ -146,12 +139,9 @@ service cloud.firestore {
         'createdAt'
       ]) &&
       isValidId(data.studentId) &&
-      isValidId(data.authorUid) &&
-      data.authorUid == request.auth.uid &&
+      isValidAuthorUid(data.authorUid) &&
       data.classroomCode is string &&
-      data.classroomCode.size() >= 1 &&
-      data.classroomCode.size() <= 64 &&
-      data.classroomCode.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.classroomCode == 'KHOI12_2027' &&
       data.name is string &&
       data.name.size() >= 1 &&
       data.name.size() <= 120 &&
@@ -163,60 +153,32 @@ service cloud.firestore {
 
     // Collection: /examSubmissions/{submissionId}
     match /examSubmissions/{submissionId} {
-      allow get: if isSignedIn() && isValidId(submissionId) && (
-        existing().authorUid == request.auth.uid ||
-        existing().classroomCode == 'KHOI12_2027' ||
-        isAdmin()
-      );
+      allow get: if isValidId(submissionId) && existing().classroomCode == 'KHOI12_2027';
 
-      allow list: if isSignedIn() && (
-        existing().classroomCode == 'KHOI12_2027' ||
-        existing().authorUid == request.auth.uid
-      );
+      allow list: if existing().classroomCode == 'KHOI12_2027';
 
-      allow create: if isVerifiedUser() &&
-        isValidId(submissionId) &&
+      allow create: if isValidId(submissionId) &&
         incoming().submissionId == submissionId &&
         isValidExamSubmission(incoming());
 
       allow update: if false;
 
-      allow delete: if isVerifiedUser() && isValidId(submissionId) && (
-        existing().authorUid == request.auth.uid ||
-        isAdmin()
-      );
+      allow delete: if isValidId(submissionId) && existing().classroomCode == 'KHOI12_2027';
     }
 
     // Collection: /studentRoster/{studentId}
     match /studentRoster/{studentId} {
-      allow get: if isSignedIn() && isValidId(studentId) && (
-        existing().authorUid == request.auth.uid ||
-        existing().classroomCode == 'KHOI12_2027' ||
-        isAdmin()
-      );
+      allow get: if isValidId(studentId) && existing().classroomCode == 'KHOI12_2027';
 
-      allow list: if isSignedIn() && (
-        existing().classroomCode == 'KHOI12_2027' ||
-        existing().authorUid == request.auth.uid
-      );
+      allow list: if existing().classroomCode == 'KHOI12_2027';
 
-      allow create: if isVerifiedUser() &&
-        isValidId(studentId) &&
+      allow create: if isValidId(studentId) &&
         incoming().studentId == studentId &&
         isValidStudentRoster(incoming());
 
       allow update: if false;
 
-      allow delete: if isVerifiedUser() && isValidId(studentId) && (
-        existing().authorUid == request.auth.uid ||
-        isAdmin()
-      );
-    }
-
-    // Collection: /admins/{adminId}
-    match /admins/{adminId} {
-      allow get: if isSignedIn() && isValidId(adminId) && request.auth.uid == adminId;
-      allow list, create, update, delete: if false;
+      allow delete: if isValidId(studentId) && existing().classroomCode == 'KHOI12_2027';
     }
   }
 }

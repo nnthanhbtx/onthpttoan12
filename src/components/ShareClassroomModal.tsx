@@ -11,6 +11,7 @@ import {
   Users,
   BarChart3,
   RefreshCw,
+  Globe,
 } from 'lucide-react';
 import { ExamRecord } from '../types';
 import { User } from '../lib/firebase';
@@ -31,6 +32,7 @@ interface ShareClassroomModalProps {
   onOpenStatistics: () => void;
 }
 
+const DEFAULT_VERCEL_URL = 'https://onthpttoan12.vercel.app';
 const PUBLIC_SHARED_APP_URL =
   'https://ais-pre-uaoq2drxfxnjy2pkpe2lrh-696445825369.asia-southeast1.run.app';
 
@@ -52,6 +54,19 @@ export const ShareClassroomModal: React.FC<ShareClassroomModalProps> = ({
   const [selectedExamParam, setSelectedExamParam] = useState<string>(
     String(currentExamId)
   );
+  const [customDomain, setCustomDomain] = useState<string>(() => {
+    try {
+      const saved = localStorage.getItem('thpt2027_share_domain');
+      if (saved && saved.trim()) return saved.trim();
+      if (
+        typeof window !== 'undefined' &&
+        window.location.origin.includes('.vercel.app')
+      ) {
+        return window.location.origin;
+      }
+    } catch {}
+    return DEFAULT_VERCEL_URL;
+  });
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedMessage, setCopiedMessage] = useState(false);
   const [isSyncingCloud, setIsSyncingCloud] = useState(false);
@@ -59,12 +74,9 @@ export const ShareClassroomModal: React.FC<ShareClassroomModalProps> = ({
 
   if (!isOpen) return null;
 
-  const baseOrigin =
-    typeof window !== 'undefined' &&
-    window.location.origin &&
-    !window.location.origin.includes('ais-dev-')
-      ? window.location.origin
-      : PUBLIC_SHARED_APP_URL;
+  const cleanBaseOrigin = (customDomain || DEFAULT_VERCEL_URL)
+    .trim()
+    .replace(/\/+$/, '');
 
   const selectedExamObj = exams.find(
     (e) => String(e.id) === selectedExamParam
@@ -72,22 +84,27 @@ export const ShareClassroomModal: React.FC<ShareClassroomModalProps> = ({
 
   const shareUrl =
     selectedExamParam === 'ALL'
-      ? baseOrigin
-      : `${baseOrigin}/?exam=${selectedExamParam}`;
+      ? cleanBaseOrigin
+      : `${cleanBaseOrigin}/?exam=${selectedExamParam}`;
 
   const invitationText =
     selectedExamParam === 'ALL'
       ? `📚 [ÔN THI THPT 2027 - KHỐI 12]\nCác em truy cập link sau để chọn đề, nhập Họ tên + Lớp và làm bài trực tuyến:\n👉 ${shareUrl}\n(Kết quả làm bài sẽ tự động gửi về hệ thống thống kê của giáo viên ngay khi nộp bài)`
       : `📚 [BÀI THI MÔN TOÁN KHỐI 12 - ${(selectedExamObj?.title || 'Đề thi').toUpperCase()}]\nCác em mở link sau, nhập đúng Họ và tên + Lớp rồi nhấn Bắt đầu làm bài:\n👉 ${shareUrl}\n⏱️ Thời gian: 90 phút (22 câu chuẩn cấu trúc 2027). Kết quả sẽ tự động lưu trực tiếp về máy giáo viên ngay khi nộp bài!`;
 
+  const handleDomainChange = (val: string) => {
+    setCustomDomain(val);
+    try {
+      localStorage.setItem('thpt2027_share_domain', val);
+    } catch {}
+  };
+
   const handleCopyUrl = async () => {
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2500);
-    } catch {
-      // Fallback
-    }
+    } catch {}
   };
 
   const handleCopyInvitation = async () => {
@@ -95,9 +112,7 @@ export const ShareClassroomModal: React.FC<ShareClassroomModalProps> = ({
       await navigator.clipboard.writeText(invitationText);
       setCopiedMessage(true);
       setTimeout(() => setCopiedMessage(false), 2500);
-    } catch {
-      // Fallback
-    }
+    } catch {}
   };
 
   const handleGoogleLogin = async () => {
@@ -131,10 +146,10 @@ export const ShareClassroomModal: React.FC<ShareClassroomModalProps> = ({
             </div>
             <div className="min-w-0">
               <h2 className="text-base sm:text-xl font-black text-[#facc15] uppercase tracking-wider truncate">
-                GỬI LINK CHO KHỐI 12 & ĐỒNG BỘ KẾT QUẢ TỨC THÌ
+                GỬI LINK VERCEL.APP CHO KHỐI 12 & ĐỒNG BỘ TỨC THÌ
               </h2>
               <p className="text-[11px] sm:text-xs text-slate-300 truncate">
-                Mọi bài nộp từ điện thoại/máy tính của học sinh sẽ tự động lưu tức thì về máy của thầy/cô
+                Học sinh làm bài trên onthpttoan12.vercel.app → Kết quả tự động trả về Thống kê tức thì
               </p>
             </div>
           </div>
@@ -159,12 +174,12 @@ export const ShareClassroomModal: React.FC<ShareClassroomModalProps> = ({
                   <Radio size={15} />
                   <span>
                     {isLiveConnected
-                      ? 'ĐANG BẬT ĐỒNG BỘ TỨC THÌ (REAL-TIME LIVE STREAM + CLOUD)'
-                      : 'ĐANG KẾT NỐI ĐỒNG BỘ TRỰC TUYẾN'}
+                      ? 'ĐANG KẾT NỐI FIREBASE CLOUD REAL-TIME (TỰ ĐỘNG THU BÀI TỨC THÌ)'
+                      : 'ĐANG ĐỒNG BỘ TRỰC TUYẾN FIREBASE CLOUD'}
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-300 mt-0.5">
-                  Đã ghi nhận: <strong className="text-amber-300">{totalSubmissions} lượt nộp bài</strong> từ{' '}
+                  Đã thu về: <strong className="text-amber-300">{totalSubmissions} lượt nộp bài</strong> từ{' '}
                   <strong className="text-cyan-300">{totalStudents} học sinh</strong>
                   {lastSyncedTime
                     ? ` • Cập nhật lúc ${new Date(lastSyncedTime).toLocaleTimeString('vi-VN')}`
@@ -173,29 +188,87 @@ export const ShareClassroomModal: React.FC<ShareClassroomModalProps> = ({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onOpenStatistics();
-              }}
-              className="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs uppercase flex items-center justify-center gap-1.5 cursor-pointer shrink-0 shadow"
-            >
-              <BarChart3 size={14} />
-              <span>Xem Bảng Thống Kê</span>
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleManualCloudSync}
+                disabled={isSyncingCloud}
+                className="px-2.5 py-2 rounded-xl bg-cyan-600/90 hover:bg-cyan-500 text-white font-bold text-xs flex items-center gap-1 cursor-pointer transition"
+                title="Đẩy dữ liệu hiện có trên máy lên Cloud"
+              >
+                <RefreshCw
+                  size={13}
+                  className={isSyncingCloud ? 'animate-spin' : ''}
+                />
+                <span>{isSyncingCloud ? 'Đang đồng bộ...' : 'Đồng bộ Cloud'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenStatistics();
+                }}
+                className="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs uppercase flex items-center justify-center gap-1.5 cursor-pointer shrink-0 shadow"
+              >
+                <BarChart3 size={14} />
+                <span>Xem Bảng Thống Kê</span>
+              </button>
+            </div>
           </div>
 
-          {/* Step 1: Choose Exam & Copy Share Link */}
+          {/* Step 1: Domain & Exam Link Selector */}
           <div className="bg-[#0b1734] border border-[#1e345e] rounded-xl p-4 space-y-3">
             <div className="text-xs sm:text-sm font-extrabold text-[#facc15] uppercase tracking-wider flex items-center gap-2">
-              <BookOpen size={16} />
-              <span>1. CHỌN ĐỀ GIAO CHO HỌC SINH KHỐI 12 & LẤY LINK</span>
+              <Globe size={16} />
+              <span>1. LINK VERCEL.APP GỬI CHO HỌC SINH KHỐI 12 LÀM BÀI</span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
+            {/* Domain Switcher (Vercel vs AI Studio) */}
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
               <label className="sm:col-span-4 text-xs font-bold text-slate-300">
-                Chọn đề khi học sinh mở link:
+                Tên miền gửi học sinh:
+              </label>
+              <div className="sm:col-span-8 flex flex-col gap-1.5">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => handleDomainChange(DEFAULT_VERCEL_URL)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-extrabold border cursor-pointer transition ${
+                      cleanBaseOrigin === DEFAULT_VERCEL_URL
+                        ? 'bg-amber-400 text-slate-950 border-amber-300'
+                        : 'bg-[#060d1f] text-slate-300 border-[#1e345e]'
+                    }`}
+                  >
+                    🌐 onthpttoan12.vercel.app
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDomainChange(PUBLIC_SHARED_APP_URL)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-extrabold border cursor-pointer transition ${
+                      cleanBaseOrigin === PUBLIC_SHARED_APP_URL
+                        ? 'bg-amber-400 text-slate-950 border-amber-300'
+                        : 'bg-[#060d1f] text-slate-300 border-[#1e345e]'
+                    }`}
+                  >
+                    ⚡ Link Google Cloud Run trực tiếp
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  value={customDomain}
+                  onChange={(e) => handleDomainChange(e.target.value)}
+                  placeholder="https://onthpttoan12.vercel.app"
+                  className="w-full bg-[#060d1f] border border-[#1e345e] focus:border-amber-400 rounded-lg px-3 py-1.5 text-xs font-mono text-white focus:outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Exam Selection */}
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center pt-1">
+              <label className="sm:col-span-4 text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                <BookOpen size={14} className="text-amber-400" />
+                <span>Chọn đề giao cho học sinh:</span>
               </label>
               <div className="sm:col-span-8">
                 <select
@@ -204,28 +277,28 @@ export const ShareClassroomModal: React.FC<ShareClassroomModalProps> = ({
                   className="w-full bg-[#060d1f] border border-amber-400/70 rounded-lg px-3 py-2 text-xs sm:text-sm font-bold text-amber-300 focus:outline-none cursor-pointer"
                 >
                   <option value="ALL">
-                    📚 Cho phép học sinh tự chọn trong tất cả {exams.length} đề
+                    📚 Mở trang chủ (Cho học sinh chọn trong tất cả {exams.length} đề)
                   </option>
                   {exams.map((ex) => (
                     <option key={ex.id} value={String(ex.id)}>
-                      🎯 Giao trực tiếp: {ex.title} ({ex.questions.length} câu)
+                      🎯 Vào thẳng: {ex.title} ({ex.questions.length} câu)
                     </option>
                   ))}
                 </select>
               </div>
             </div>
 
-            {/* Share URL Box */}
-            <div className="space-y-1.5">
-              <span className="text-[11px] font-bold text-slate-400 uppercase">
-                Đường link gửi cho học sinh (Hoạt động trên mọi điện thoại iPhone/Android & Máy tính):
+            {/* Final Share URL Box */}
+            <div className="space-y-1.5 pt-1">
+              <span className="text-[11px] font-bold text-emerald-300 uppercase">
+                👉 Link gửi học sinh (Nhấn Sao chép để gửi qua Zalo / Messenger):
               </span>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                 <input
                   type="text"
                   readOnly
                   value={shareUrl}
-                  className="flex-1 bg-[#050b1a] border border-[#1e345e] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-mono text-cyan-300 select-all focus:outline-none"
+                  className="flex-1 bg-[#050b1a] border border-emerald-500/60 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-mono font-bold text-emerald-300 select-all focus:outline-none"
                 />
                 <button
                   type="button"
@@ -251,7 +324,7 @@ export const ShareClassroomModal: React.FC<ShareClassroomModalProps> = ({
             <div className="space-y-1.5 pt-1">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold text-slate-400 uppercase">
-                  Mẫu tin nhắn gửi vào nhóm Zalo / Messenger các lớp 12:
+                  Mẫu tin nhắn gửi vào nhóm Zalo các lớp 12:
                 </span>
                 <button
                   type="button"
@@ -277,104 +350,59 @@ export const ShareClassroomModal: React.FC<ShareClassroomModalProps> = ({
             </div>
           </div>
 
-          {/* Step 2: Firebase Cloud Permanent Backup */}
-          <div className="bg-[#0b1734] border border-[#1e345e] rounded-xl p-4 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <div className="text-xs sm:text-sm font-extrabold text-cyan-300 uppercase tracking-wider flex items-center gap-2">
-                  <Cloud size={16} />
-                  <span>2. LƯU TRỮ ĐÁM MÂY VĨNH VIỄN (FIREBASE CLOUD FIRESTORE)</span>
-                </div>
-                <p className="text-[11px] text-slate-300 mt-0.5">
-                  Khi thầy/cô đăng nhập tài khoản Google trên máy của mình, toàn bộ bài nộp trực tiếp từ học sinh cả khối sẽ tự động được sao lưu vĩnh viễn lên cơ sở dữ liệu Firebase Cloud.
-                </p>
-              </div>
+          {/* Step 2: How Vercel + Firebase Real-Time Sync Works */}
+          <div className="bg-[#0b1734] border border-cyan-500/40 rounded-xl p-4 space-y-2.5 text-xs text-slate-200">
+            <div className="font-extrabold text-cyan-300 uppercase tracking-wider flex items-center gap-2">
+              <Cloud size={16} />
+              <span>2. CƠ CHẾ TỰ ĐỘNG TRẢ KẾT QUẢ TỪ VERCEL.APP VỀ MÁY THẦY/CÔ</span>
             </div>
-
-            {authError && (
-              <div className="p-2.5 rounded-lg bg-rose-950/90 border border-rose-500/60 text-rose-200 text-xs font-bold">
-                {authError}
-              </div>
-            )}
-
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#060d1f] border border-[#1e345e] rounded-xl p-3">
-              {firebaseUser ? (
-                <>
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-emerald-500/20 border border-emerald-400/60 flex items-center justify-center text-emerald-300 font-black text-xs shrink-0">
-                      ✓
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-xs font-extrabold text-emerald-300 truncate">
-                        Đã kết nối Firebase Cloud: {firebaseUser.email}
-                      </div>
-                      <div className="text-[11px] text-slate-400">
-                        Tất cả kết quả học sinh nộp về đang được tự động lưu vĩnh viễn vào Firestore.
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={handleManualCloudSync}
-                      disabled={isSyncingCloud}
-                      className="px-3 py-1.5 rounded-lg bg-cyan-600/90 hover:bg-cyan-500 text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition"
-                    >
-                      <RefreshCw
-                        size={13}
-                        className={isSyncingCloud ? 'animate-spin' : ''}
-                      />
-                      <span>
-                        {isSyncingCloud ? 'Đang đồng bộ...' : 'Đồng bộ Cloud ngay'}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={onSignOutGoogle}
-                      className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-700 text-slate-300 hover:text-white text-xs font-bold flex items-center gap-1 cursor-pointer transition"
-                    >
-                      <LogOut size={13} />
-                      <span>Thoát</span>
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="text-xs text-slate-300">
-                    💡 <strong className="text-amber-300">Khuyến nghị cho Giáo viên:</strong> Nhấn đăng nhập Google (1 chạm) để kích hoạt sao lưu vĩnh viễn trên Cloud Firebase cho tài khoản của thầy/cô. (Học sinh làm bài <strong>không cần</strong> đăng nhập).
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleGoogleLogin}
-                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:brightness-110 text-slate-950 font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer shrink-0 shadow"
-                  >
-                    <LogIn size={15} />
-                    <span>Đăng nhập Google Cloud</span>
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-
-          {/* Step 3: How it works guide */}
-          <div className="bg-[#0b1734] border border-[#1e345e] rounded-xl p-4 space-y-2 text-xs text-slate-300">
-            <div className="font-extrabold text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
-              <Users size={15} />
-              <span>3. QUY TRÌNH TỰ ĐỘNG KHI HỌC SINH CẢ KHỐI 12 LÀM BÀI</span>
-            </div>
-            <ul className="space-y-1.5 list-disc list-inside text-slate-200 leading-relaxed">
+            <ul className="space-y-1.5 list-disc list-inside leading-relaxed">
               <li>
-                <strong>Học sinh không cần tài khoản:</strong> Học sinh chỉ cần bấm vào link thầy/cô gửi trên Zalo/Messenger, nhập <strong>Lớp</strong> (VD: <code>12A1</code>, <code>12A2</code>...) và <strong>Họ và tên</strong> rồi làm bài.
+                <strong>Đã nhúng trực tiếp Firebase Cloud Database vào mã nguồn:</strong> Cả trang <code className="text-amber-300 font-bold">onthpttoan12.vercel.app</code> và ứng dụng trên máy thầy/cô đều kết nối chung vào cùng một cơ sở dữ liệu đám mây <strong>Firebase Firestore</strong> theo thời gian thực (<code className="text-emerald-300">onSnapshot</code>).
               </li>
               <li>
-                <strong>Cập nhật tức thì (0.5 giây):</strong> Ngay khi học sinh nhấn <strong>Nộp bài</strong>, điểm số (Tổng điểm, Điểm Phần I/II/III, Thời gian làm bài, Số lần vi phạm chuyển tab) sẽ tự động nhảy trực tiếp vào mục <strong>THỐNG KÊ</strong> và <strong>DANH SÁCH LỚP</strong> trên máy của thầy/cô mà không cần tải lại trang.
+                <strong>Học sinh không cần đăng nhập:</strong> Khi học sinh mở <code className="text-amber-300">onthpttoan12.vercel.app</code> trên điện thoại, điền <strong>Họ tên + Lớp</strong> và bấm <strong>Nộp bài</strong>, điểm số được bắn thẳng lên Firebase Cloud và hiện ngay lập tức trong mục <strong>THỐNG KÊ</strong> trên máy của thầy/cô sau 0.3 giây!
               </li>
               <li>
-                <strong>Tự động phân loại theo lớp & theo đề:</strong> Thầy/cô mở mục <strong>THỐNG KÊ</strong> sẽ thấy ngay kết quả của từng học sinh thuộc từng lớp (12A1, 12A2...) và bảng điểm tổng hợp của từng đề (Đề 01 – Đề 17).
+                <strong>Lưu ý quan trọng khi cập nhật lên Vercel:</strong> Hãy cập nhật (Push/Deploy) bản code mới nhất này lên GitHub/Vercel của <code className="text-amber-300 font-bold">onthpttoan12.vercel.app</code> để trang Vercel có cấu hình Firebase Cloud mới nhất vừa kích hoạt.
               </li>
             </ul>
+          </div>
+
+          {/* Optional Google Account Link */}
+          <div className="bg-[#0b1734] border border-[#1e345e] rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            {authError && (
+              <div className="text-rose-300 text-xs font-bold">{authError}</div>
+            )}
+            {firebaseUser ? (
+              <div className="flex items-center justify-between w-full gap-2">
+                <span className="text-xs text-emerald-300 font-bold">
+                  ✓ Tài khoản Giáo viên đang kết nối: {firebaseUser.email}
+                </span>
+                <button
+                  type="button"
+                  onClick={onSignOutGoogle}
+                  className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-700 text-slate-300 hover:text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <LogOut size={12} />
+                  <span>Thoát</span>
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between w-full gap-2">
+                <span className="text-xs text-slate-300">
+                  🔒 Hệ thống đã tự động đồng bộ mà <strong>không cần đăng nhập</strong>. (Tuỳ chọn: Đăng nhập Google cho giáo viên):
+                </span>
+                <button
+                  type="button"
+                  onClick={handleGoogleLogin}
+                  className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-amber-400/50 text-amber-300 font-bold text-xs flex items-center gap-1.5 cursor-pointer shrink-0"
+                >
+                  <LogIn size={13} />
+                  <span>Đăng nhập Google (Tuỳ chọn)</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
 

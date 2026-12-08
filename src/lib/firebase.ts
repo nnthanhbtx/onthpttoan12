@@ -19,6 +19,7 @@ import {
   onSnapshot,
   getDocFromServer,
   serverTimestamp,
+  getDocs,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { LeaderboardEntry, StudentRecord } from '../types';
@@ -28,6 +29,7 @@ export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 
 export const CLASSROOM_CODE = 'KHOI12_2027';
+export const PUBLIC_STUDENT_AUTHOR_UID = 'PUBLIC_STUDENT_KHOI12';
 
 export enum OperationType {
   CREATE = 'create',
@@ -119,17 +121,19 @@ export type { User };
 export async function saveSubmissionToFirestore(
   entry: LeaderboardEntry
 ): Promise<void> {
-  const currentUser = auth.currentUser;
-  if (!currentUser || !currentUser.emailVerified) return;
+  const authorUid = auth.currentUser?.uid
+    ? sanitizeFirestoreId(auth.currentUser.uid)
+    : PUBLIC_STUDENT_AUTHOR_UID;
 
   const submissionId = sanitizeFirestoreId(
-    entry.id || `sub_${entry.date || Date.now()}_${Math.random().toString(36).slice(2, 7)}`
+    entry.id ||
+      `sub_${entry.date || Date.now()}_${Math.random().toString(36).slice(2, 7)}`
   );
   const path = `examSubmissions/${submissionId}`;
 
   const payload = {
     submissionId,
-    authorUid: currentUser.uid,
+    authorUid,
     classroomCode: CLASSROOM_CODE,
     playerName: String(entry.playerName || 'Học sinh').trim().slice(0, 120),
     className: String(entry.className || '12A1').trim().toUpperCase().slice(0, 40),
@@ -142,8 +146,14 @@ export async function saveSubmissionToFirestore(
     totalCorrectPartI: Math.min(12, Math.max(0, Number(entry.totalCorrectPartI ?? 0))),
     totalCorrectPartII: Math.min(4, Math.max(0, Number(entry.totalCorrectPartII ?? 0))),
     totalCorrectPartIII: Math.min(6, Math.max(0, Number(entry.totalCorrectPartIII ?? 0))),
-    timeSpentSeconds: Math.min(10800, Math.max(0, Math.round(Number(entry.timeSpentSeconds || 0)))),
-    violationCount: Math.min(100, Math.max(0, Math.round(Number(entry.violationCount || 0)))),
+    timeSpentSeconds: Math.min(
+      10800,
+      Math.max(0, Math.round(Number(entry.timeSpentSeconds || 0)))
+    ),
+    violationCount: Math.min(
+      100,
+      Math.max(0, Math.round(Number(entry.violationCount || 0)))
+    ),
     submittedAtMs: Math.max(1, Math.round(Number(entry.date || Date.now()))),
     createdAt: serverTimestamp(),
   };
@@ -158,15 +168,16 @@ export async function saveSubmissionToFirestore(
 export async function saveStudentToFirestore(
   student: StudentRecord
 ): Promise<void> {
-  const currentUser = auth.currentUser;
-  if (!currentUser || !currentUser.emailVerified) return;
+  const authorUid = auth.currentUser?.uid
+    ? sanitizeFirestoreId(auth.currentUser.uid)
+    : PUBLIC_STUDENT_AUTHOR_UID;
 
   const studentId = sanitizeFirestoreId(student.id);
   const path = `studentRoster/${studentId}`;
 
   const payload = {
     studentId,
-    authorUid: currentUser.uid,
+    authorUid,
     classroomCode: CLASSROOM_CODE,
     name: String(student.name || 'Học sinh').trim().slice(0, 120),
     className: String(student.className || '12A1').trim().toUpperCase().slice(0, 40),
@@ -183,9 +194,6 @@ export async function saveStudentToFirestore(
 export async function deleteStudentFromFirestore(
   studentId: string
 ): Promise<void> {
-  const currentUser = auth.currentUser;
-  if (!currentUser || !currentUser.emailVerified) return;
-
   const cleanId = sanitizeFirestoreId(studentId);
   const path = `studentRoster/${cleanId}`;
 
@@ -199,9 +207,6 @@ export async function deleteStudentFromFirestore(
 export async function deleteSubmissionFromFirestore(
   submissionId: string
 ): Promise<void> {
-  const currentUser = auth.currentUser;
-  if (!currentUser || !currentUser.emailVerified) return;
-
   const cleanId = sanitizeFirestoreId(submissionId);
   const path = `examSubmissions/${cleanId}`;
 
@@ -212,8 +217,27 @@ export async function deleteSubmissionFromFirestore(
   }
 }
 
+export async function clearAllSubmissionsFromFirestore(): Promise<void> {
+  const path = 'examSubmissions';
+  try {
+    const q = query(
+      collection(db, path),
+      where('classroomCode', '==', CLASSROOM_CODE),
+      limit(500)
+    );
+    const snap = await getDocs(q);
+    const promises: Promise<void>[] = [];
+    snap.forEach((docSnap) => {
+      promises.push(deleteDoc(doc(db, path, docSnap.id)));
+    });
+    await Promise.all(promises);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
 export function subscribeToFirestoreSubmissions(
-  onUpdate: (entries: LeaderboardEntry[]) => void
+  onUpdate: (entries: LeaderboardEntry[], newlyAdded?: LeaderboardEntry[]) => void
 ): () => void {
   const path = 'examSubmissions';
   const q = query(
@@ -222,10 +246,14 @@ export function subscribeToFirestoreSubmissions(
     limit(500)
   );
 
+  let isInitialLoad = true;
+
   return onSnapshot(
     q,
     (snapshot) => {
       const list: LeaderboardEntry[] = [];
+      const added: LeaderboardEntry[] = [];
+
       snapshot.forEach((docSnap) => {
         const d = docSnap.data();
         list.push({
@@ -246,7 +274,34 @@ export function subscribeToFirestoreSubmissions(
           date: Number(d.submittedAtMs || Date.now()),
         });
       });
-      onUpdate(list);
+
+      if (!isInitialLoad) {
+        snapshot.docChanges().forEach((change) => {
+          if (change.type === 'added') {
+            const d = change.doc.data();
+            added.push({
+              id: d.submissionId || change.doc.id,
+              playerName: d.playerName || 'Học sinh',
+              className: d.className || '12A1',
+              examId: d.examId || 1,
+              examTitle: d.examTitle || 'Đề 01',
+              score: Number(d.score || 0),
+              partIScore: Number(d.partIScore ?? 0),
+              partIIScore: Number(d.partIIScore ?? 0),
+              partIIIScore: Number(d.partIIIScore ?? 0),
+              totalCorrectPartI: Number(d.totalCorrectPartI ?? 0),
+              totalCorrectPartII: Number(d.totalCorrectPartII ?? 0),
+              totalCorrectPartIII: Number(d.totalCorrectPartIII ?? 0),
+              timeSpentSeconds: Number(d.timeSpentSeconds || 0),
+              violationCount: Number(d.violationCount || 0),
+              date: Number(d.submittedAtMs || Date.now()),
+            });
+          }
+        });
+      }
+
+      isInitialLoad = false;
+      onUpdate(list, added);
     },
     (error) => {
       handleFirestoreError(error, OperationType.LIST, path);
