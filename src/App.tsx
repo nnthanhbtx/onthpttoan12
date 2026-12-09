@@ -44,7 +44,16 @@ import {
   fetchLatestFirestoreData,
   subscribeToFirestoreSubmissions,
   subscribeToFirestoreRoster,
+  claimNextExamCodeFromFirestore,
 } from './lib/firebase';
+import {
+  EXAM_CODES_27XX,
+  ExamCode27xx,
+  buildShuffledExamVariant,
+  getNextLocalExamCode,
+  syncLocalExamCodeSeq,
+  extractExamCodeFromTitle,
+} from './lib/examCodeMixer';
 import { generateSimilarExamAsync } from './lib/similarExamGenerator';
 import { soundFx } from './utils/sound';
 import { cleanStrayArtifacts, normalizeVectors } from './components/MathText';
@@ -448,24 +457,60 @@ export default function App() {
     return 17;
   });
 
-  const [questions, setQuestions] = useState<Question[]>(() => {
+  const [currentExamCode, setCurrentExamCode] = useState<ExamCode27xx>(() => {
     try {
-      const savedId = localStorage.getItem('thpt2027_current_exam_id');
-      const savedHistory = localStorage.getItem('thpt2027_exam_history');
-      if (savedHistory && savedId) {
-        const history: ExamRecord[] = JSON.parse(savedHistory);
-        const match = Array.isArray(history) ? history.find((e) => e.id === Number(savedId)) : undefined;
-        if (match && Array.isArray(match.questions) && match.questions.length > 0) {
-          return match.questions.map(sanitizeQuestion);
-        }
-      }
-      const saved = localStorage.getItem('thpt2027_questions');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed.map(sanitizeQuestion);
+      const saved = localStorage.getItem('thpt2027_current_exam_code') as ExamCode27xx | null;
+      if (saved && EXAM_CODES_27XX.includes(saved)) {
+        return saved;
       }
     } catch (e) {}
-    return QUESTIONS_DE17.map(sanitizeQuestion);
+    return getNextLocalExamCode(17);
+  });
+
+  const [questions, setQuestions] = useState<Question[]>(() => {
+    try {
+      const savedAnswersRaw = localStorage.getItem('thpt2027_user_answers');
+      const hasInProgressAnswers =
+        savedAnswersRaw &&
+        Object.keys(JSON.parse(savedAnswersRaw) || {}).length > 0;
+      const savedQuestionsRaw = localStorage.getItem('thpt2027_questions');
+      if (hasInProgressAnswers && savedQuestionsRaw) {
+        const parsed = JSON.parse(savedQuestionsRaw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map(sanitizeQuestion);
+        }
+      }
+
+      const savedId = Number(localStorage.getItem('thpt2027_current_exam_id')) || 17;
+      const savedCode =
+        (localStorage.getItem('thpt2027_current_exam_code') as ExamCode27xx | null) ||
+        '2701';
+      const validCode: ExamCode27xx = EXAM_CODES_27XX.includes(savedCode)
+        ? savedCode
+        : '2701';
+
+      const savedHistory = localStorage.getItem('thpt2027_exam_history');
+      if (savedHistory) {
+        const history: ExamRecord[] = JSON.parse(savedHistory);
+        const match = Array.isArray(history)
+          ? history.find((e) => e.id === savedId)
+          : undefined;
+        if (match && Array.isArray(match.questions) && match.questions.length > 0) {
+          return buildShuffledExamVariant(
+            match.id,
+            match.title,
+            match.questions.map(sanitizeQuestion),
+            validCode
+          ).questions;
+        }
+      }
+    } catch (e) {}
+    return buildShuffledExamVariant(
+      17,
+      'Đề 17',
+      QUESTIONS_DE17.map(sanitizeQuestion),
+      '2701'
+    ).questions;
   });
   const [isExamBankOpen, setIsExamBankOpen] = useState(false);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
@@ -677,13 +722,20 @@ export default function App() {
     questions: DEFAULT_QUESTIONS,
     timestamp: Date.now(),
   };
-  const currentExamTitle = currentExam.title;
+  const baseExamTitle = currentExam.title;
+  const currentExamTitle = `${baseExamTitle} - Mã đề ${currentExamCode}`;
 
   useEffect(() => {
     try {
       localStorage.setItem('thpt2027_current_exam_id', String(currentExamId));
     } catch (e) {}
   }, [currentExamId]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('thpt2027_current_exam_code', currentExamCode);
+    } catch (e) {}
+  }, [currentExamCode]);
 
   // Sync anti-cheat violations to localStorage
   useEffect(() => {
@@ -1347,14 +1399,51 @@ export default function App() {
     );
   };
 
-  // Select a past exam from bank
-  const handleSelectHistoryExam = (exam: ExamRecord) => {
-    if (exam.id === currentExamId) {
-      setIsExamBankOpen(false);
-      return;
+  // Helper: Find the most recent 27xx exam code used for a given base exam so 2 consecutive students never get the same code
+  const getLastAssignedCodeForExam = (exam: ExamRecord): ExamCode27xx | undefined => {
+    if (exam.id === currentExamId && currentExamCode) {
+      return currentExamCode;
     }
-    setQuestions(exam.questions.map(sanitizeQuestion));
+    const latestSub = submissionHistory.find(
+      (s) =>
+        s.examId === exam.id ||
+        (s.examTitle && s.examTitle.startsWith(exam.title))
+    );
+    if (latestSub) {
+      const extracted =
+        latestSub.examCode ||
+        extractExamCodeFromTitle(latestSub.examTitle);
+      if (extracted && (EXAM_CODES_27XX as readonly string[]).includes(extracted)) {
+        return extracted as ExamCode27xx;
+      }
+    }
+    return undefined;
+  };
+
+  // Select a base exam from Ngân hàng đề -> automatically mixes 4 variants (2701..2704) and assigns a different code from the previous student
+  const handleSelectHistoryExam = (exam: ExamRecord, forcedCode?: ExamCode27xx) => {
+    const cleanBaseQuestions = exam.questions.map(sanitizeQuestion);
+    const avoidCode = getLastAssignedCodeForExam(exam);
+
+    const assignedCode: ExamCode27xx =
+      forcedCode && EXAM_CODES_27XX.includes(forcedCode)
+        ? forcedCode
+        : getNextLocalExamCode(exam.id, avoidCode);
+
+    if (forcedCode && EXAM_CODES_27XX.includes(forcedCode)) {
+      syncLocalExamCodeSeq(exam.id, forcedCode);
+    }
+
+    const variant = buildShuffledExamVariant(
+      exam.id,
+      exam.title,
+      cleanBaseQuestions,
+      assignedCode
+    );
+
+    setQuestions(variant.questions);
     setCurrentExamId(exam.id);
+    setCurrentExamCode(assignedCode);
     setUserAnswers({});
     setCurrentQuestionIndex(0);
     setMobileTab('question');
@@ -1379,6 +1468,45 @@ export default function App() {
     });
     setIsExamBankOpen(false);
     soundFx.playClick();
+
+    setLiveToastMsg(
+      `🎲 Đã trộn ${exam.title} (4 mã 2701–2704) → Phát Mã đề ${assignedCode}${
+        avoidCode && avoidCode !== assignedCode
+          ? ` (Khác mã ${avoidCode} liền trước)`
+          : ''
+      }`
+    );
+    setTimeout(() => setLiveToastMsg(''), 4500);
+
+    // If not manually forced to a specific badge, also synchronize atomic sequence across devices via Cloud Firestore
+    if (!forcedCode) {
+      claimNextExamCodeFromFirestore(exam.id)
+        .then((cloudCode) => {
+          if (!cloudCode) return;
+          // Ensure cloudCode also differs from avoidCode on the current machine if possible
+          let finalCode: ExamCode27xx = cloudCode;
+          if (avoidCode && finalCode === avoidCode) {
+            const idx = EXAM_CODES_27XX.indexOf(finalCode);
+            finalCode = EXAM_CODES_27XX[(idx + 1) % EXAM_CODES_27XX.length];
+          }
+          syncLocalExamCodeSeq(exam.id, finalCode);
+          setUserAnswers((currAnswers) => {
+            // Only update if student has not started answering questions yet
+            if (Object.keys(currAnswers).length === 0) {
+              const cloudVariant = buildShuffledExamVariant(
+                exam.id,
+                exam.title,
+                cleanBaseQuestions,
+                finalCode
+              );
+              setCurrentExamCode(finalCode);
+              setQuestions(cloudVariant.questions);
+            }
+            return currAnswers;
+          });
+        })
+        .catch(() => {});
+    }
   };
 
   // Sync classes, students, and submissionHistory to localStorage
@@ -1491,21 +1619,43 @@ export default function App() {
   };
 
   // Support URL query parameter ?exam=17 when teacher shares direct exam link
+  // Also claims a fresh 27xx exam code from Firestore if student is starting fresh
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
       const examParam = params.get('exam');
-      if (examParam) {
-        const targetId = Number(examParam);
-        const found = examHistory.find((e) => e.id === targetId);
-        if (found && found.id !== currentExamId) {
-          setQuestions(found.questions.map(sanitizeQuestion));
+      const targetId = examParam ? Number(examParam) : currentExamId;
+      const found = examHistory.find((e) => e.id === targetId);
+      if (found) {
+        const hasAnswers = Object.keys(userAnswers).length > 0;
+        if ((examParam && found.id !== currentExamId) || (!isStarted && !hasAnswers)) {
+          const nextLocal = getNextLocalExamCode(found.id, currentExamCode);
+          const cleanQ = found.questions.map(sanitizeQuestion);
+          const v = buildShuffledExamVariant(found.id, found.title, cleanQ, nextLocal);
+          setQuestions(v.questions);
           setCurrentExamId(found.id);
-          setUserAnswers({});
-          setCurrentQuestionIndex(0);
-          setTimeRemaining(90 * 60);
-          setIsStarted(false);
-          setIsSubmitted(false);
+          setCurrentExamCode(nextLocal);
+          if (examParam && found.id !== currentExamId) {
+            setUserAnswers({});
+            setCurrentQuestionIndex(0);
+            setTimeRemaining(90 * 60);
+            setIsStarted(false);
+            setIsSubmitted(false);
+          }
+          claimNextExamCodeFromFirestore(found.id)
+            .then((cloudCode) => {
+              if (!cloudCode) return;
+              syncLocalExamCodeSeq(found.id, cloudCode);
+              setUserAnswers((curr) => {
+                if (Object.keys(curr).length === 0) {
+                  const cv = buildShuffledExamVariant(found.id, found.title, cleanQ, cloudCode);
+                  setCurrentExamCode(cloudCode);
+                  setQuestions(cv.questions);
+                }
+                return curr;
+              });
+            })
+            .catch(() => {});
         }
       }
     } catch (e) {}
@@ -1778,6 +1928,7 @@ export default function App() {
       violationCount: scoreData.violationCount || 0,
       examId: scoreData.examId || currentExamId,
       examTitle: scoreData.examTitle || currentExamTitle,
+      examCode: currentExamCode,
     };
 
     handleAddStudent(cleanPlayerName, cleanClassName);
@@ -1804,8 +1955,18 @@ export default function App() {
     }).catch(() => {});
   };
 
-  // Reset Test for SubmitModal & Control Panel
+  // Reset Test for SubmitModal & Control Panel (rotates to next 27xx exam code so consecutive student gets a different variant)
   const handleReset = () => {
+    const nextCode = getNextLocalExamCode(currentExam.id, currentExamCode);
+    const cleanBaseQuestions = currentExam.questions.map(sanitizeQuestion);
+    const variant = buildShuffledExamVariant(
+      currentExam.id,
+      currentExam.title,
+      cleanBaseQuestions,
+      nextCode
+    );
+    setQuestions(variant.questions);
+    setCurrentExamCode(nextCode);
     setUserAnswers({});
     setCurrentQuestionIndex(0);
     setMobileTab('question');
@@ -2233,6 +2394,10 @@ export default function App() {
             isOwnerAuthenticated={isOwnerAuthenticated}
             onOpenOwnerAuth={() => setIsOwnerAuthModalOpen(true)}
             currentExamTitle={currentExamTitle}
+            baseExamTitle={baseExamTitle}
+            currentExamCode={currentExamCode}
+            onSwitchExamCode={(code) => handleSelectHistoryExam(currentExam, code)}
+            isStarted={isStarted}
             onOpenExamBank={() => setIsExamBankOpen(true)}
           />
         </div>
@@ -2332,6 +2497,13 @@ export default function App() {
         onAddMultipleStudents={handleAddMultipleStudents}
         onDeleteStudent={handleDeleteStudent}
         onSelectStudentForExam={(name, className) => {
+          // If a different student is chosen consecutively on the same base exam, rotate to the next 27xx exam code
+          if (
+            name.trim().toLowerCase() !== playerInfo.name.trim().toLowerCase() ||
+            isSubmitted
+          ) {
+            handleSelectHistoryExam(currentExam);
+          }
           setPlayerInfo({ name, className });
           setIsClassListOpen(false);
           setIsStartModalOpen(true);
@@ -2374,6 +2546,7 @@ export default function App() {
         onClose={() => setIsExamBankOpen(false)}
         exams={examHistory}
         currentExamId={currentExamId}
+        currentExamCode={currentExamCode}
         onSelectExam={handleSelectHistoryExam}
         onGenerateSimilar={handleGenerateSimilarExam}
         onDeleteExam={handleDeleteExam}
@@ -2398,7 +2571,8 @@ export default function App() {
       <StartModal
         isOpen={isStartModalOpen}
         onClose={() => setIsStartModalOpen(false)}
-        currentExamTitle={currentExamTitle}
+        currentExamTitle={baseExamTitle}
+        currentExamCode={currentExamCode}
         totalQuestions={questions.length}
         onOpenExamBank={() => setIsExamBankOpen(true)}
         onOpenClassList={() => setIsClassListOpen(true)}
@@ -2407,6 +2581,22 @@ export default function App() {
         classes={classes}
         students={students}
         onStart={(name, className) => {
+          // If a new student enters a different name than the previous student on this device, rotate to a new 27xx code before starting
+          if (
+            playerInfo.name &&
+            name.trim().toLowerCase() !== playerInfo.name.trim().toLowerCase()
+          ) {
+            const nextCode = getNextLocalExamCode(currentExam.id, currentExamCode);
+            const cleanBaseQ = currentExam.questions.map(sanitizeQuestion);
+            const v = buildShuffledExamVariant(
+              currentExam.id,
+              currentExam.title,
+              cleanBaseQ,
+              nextCode
+            );
+            setQuestions(v.questions);
+            setCurrentExamCode(nextCode);
+          }
           handleAddStudent(name, className);
           setPlayerInfo({ name, className });
           setIsTeacherMode(false);

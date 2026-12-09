@@ -1,6 +1,7 @@
 import React from 'react';
 import { TestResult, Question, UserAnswers } from '../types';
 import { soundFx } from '../utils/sound';
+import { EXAM_CODES_27XX, ExamCode27xx } from '../lib/examCodeMixer';
 
 interface RightPanelProps {
   questions?: Question[];
@@ -12,6 +13,10 @@ interface RightPanelProps {
   isOwnerAuthenticated?: boolean;
   onOpenOwnerAuth?: () => void;
   currentExamTitle?: string;
+  baseExamTitle?: string;
+  currentExamCode?: ExamCode27xx;
+  onSwitchExamCode?: (code: ExamCode27xx) => void;
+  isStarted?: boolean;
   onOpenExamBank?: () => void;
 }
 
@@ -25,6 +30,10 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   isOwnerAuthenticated = false,
   onOpenOwnerAuth,
   currentExamTitle = 'Đề 01',
+  baseExamTitle,
+  currentExamCode = '2701',
+  onSwitchExamCode,
+  isStarted = false,
   onOpenExamBank,
 }) => {
 
@@ -109,12 +118,14 @@ export const RightPanel: React.FC<RightPanelProps> = ({
     );
   };
 
+  const canSwitchVariant = !isStarted || testResult.submitted || isTeacherMode;
+
   return (
     <div className="w-full h-full flex flex-col justify-between bg-[#071026] p-4 rounded-xl border border-[#1e345e] shadow-xl text-slate-100">
       <div className="flex flex-col gap-3.5">
         {/* Exam Info Title */}
         <div>
-          <div className="flex items-center justify-between gap-2 pb-2 mb-2.5 border-b border-[#1e345e]/80">
+          <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[#1e345e]/80">
             <h2 className="text-sm sm:text-base font-extrabold text-[#facc15] tracking-wider uppercase">
               THÔNG TIN BÀI THI
             </h2>
@@ -122,12 +133,51 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               <button
                 type="button"
                 onClick={onOpenExamBank}
-                className="px-2 py-0.5 rounded-md bg-[#0d1c40] hover:bg-[#162d61] border border-amber-400/60 text-amber-300 text-[11px] font-bold truncate max-w-[115px] cursor-pointer transition-colors"
+                className="px-2 py-0.5 rounded-md bg-[#0d1c40] hover:bg-[#162d61] border border-amber-400/60 text-amber-300 text-[11px] font-bold truncate max-w-[140px] cursor-pointer transition-colors"
                 title={`Đang làm: ${currentExamTitle} (Nhấn để đổi đề)`}
               >
-                📖 {currentExamTitle}
+                📖 {baseExamTitle || currentExamTitle}
               </button>
             )}
+          </div>
+
+          {/* 4 Auto-Shuffled 27xx Exam Code Selector / Indicator */}
+          <div className="mb-2.5 px-2.5 py-1.5 rounded-lg bg-[#050c1f] border border-amber-400/50 flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-extrabold text-amber-300 whitespace-nowrap">
+              🎲 Mã đề:
+            </span>
+            <div className="flex items-center gap-1">
+              {EXAM_CODES_27XX.map((code) => {
+                const isActive = currentExamCode === code;
+                return (
+                  <button
+                    key={code}
+                    type="button"
+                    disabled={!canSwitchVariant}
+                    onClick={() => {
+                      if (canSwitchVariant && onSwitchExamCode) {
+                        soundFx.playClick();
+                        onSwitchExamCode(code);
+                      }
+                    }}
+                    className={`px-1.5 py-0.5 rounded text-[11px] font-mono font-black border transition ${
+                      isActive
+                        ? 'bg-[#facc15] text-slate-950 border-amber-300 shadow'
+                        : canSwitchVariant
+                        ? 'bg-[#0b1734] text-slate-300 border-[#1e345e] hover:border-amber-400/60 hover:text-white cursor-pointer'
+                        : 'bg-[#081024] text-slate-600 border-slate-800 cursor-not-allowed'
+                    }`}
+                    title={
+                      canSwitchVariant
+                        ? `Xem Mã đề ${code} của ${baseExamTitle || currentExamTitle}`
+                        : `Đang khóa ở Mã đề ${currentExamCode} trong giờ làm bài`
+                    }
+                  >
+                    {code}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Status Legend */}

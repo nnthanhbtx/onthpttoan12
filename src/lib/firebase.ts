@@ -20,9 +20,11 @@ import {
   getDocFromServer,
   serverTimestamp,
   getDocs,
+  runTransaction,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { LeaderboardEntry, StudentRecord } from '../types';
+import { EXAM_CODES_27XX, ExamCode27xx } from './examCodeMixer';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -424,4 +426,60 @@ export function subscribeToFirestoreRoster(
       handleFirestoreError(error, OperationType.LIST, path);
     }
   );
+}
+
+/**
+ * Atomically claims the next exam code (2701 -> 2702 -> 2703 -> 2704 -> 2701)
+ * in Firebase Cloud Firestore for a given base examId, ensuring that any 2 consecutive
+ * students who choose the same base exam (even on different phones/computers)
+ * always receive 2 different exam codes.
+ */
+export async function claimNextExamCodeFromFirestore(
+  examId: number
+): Promise<ExamCode27xx> {
+  const cleanExamId = Math.max(1, Math.round(Number(examId || 1)));
+  const counterId = sanitizeFirestoreId(`exam_${cleanExamId}`);
+  const counterRef = doc(db, 'examCodeCounters', counterId);
+  const path = `examCodeCounters/${counterId}`;
+
+  const authorUid = auth.currentUser?.uid
+    ? sanitizeFirestoreId(auth.currentUser.uid)
+    : PUBLIC_STUDENT_AUTHOR_UID;
+
+  try {
+    const nextCode = await runTransaction(db, async (transaction) => {
+      const snap = await transaction.get(counterRef);
+      if (!snap.exists()) {
+        const firstCode: ExamCode27xx = EXAM_CODES_27XX[0];
+        transaction.set(counterRef, {
+          counterId,
+          authorUid,
+          classroomCode: CLASSROOM_CODE,
+          examId: cleanExamId,
+          seq: 0,
+          lastCode: firstCode,
+          updatedAt: serverTimestamp(),
+        });
+        return firstCode;
+      }
+
+      const data = snap.data();
+      const prevSeq = Math.max(0, Math.round(Number(data.seq || 0)));
+      const nextSeq = prevSeq + 1;
+      const code: ExamCode27xx = EXAM_CODES_27XX[nextSeq % 4];
+
+      transaction.update(counterRef, {
+        authorUid,
+        seq: nextSeq,
+        lastCode: code,
+        updatedAt: serverTimestamp(),
+      });
+
+      return code;
+    });
+
+    return nextCode;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
 }

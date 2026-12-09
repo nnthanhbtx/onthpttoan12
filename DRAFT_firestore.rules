@@ -151,6 +151,41 @@ service cloud.firestore {
       data.createdAt == request.time;
     }
 
+    // Validation Blueprint for ExamCodeCounter
+    function isValidExamCodeCounter(data) {
+      return data.keys().hasAll([
+        'counterId',
+        'authorUid',
+        'classroomCode',
+        'examId',
+        'seq',
+        'lastCode',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'counterId',
+        'authorUid',
+        'classroomCode',
+        'examId',
+        'seq',
+        'lastCode',
+        'updatedAt'
+      ]) &&
+      isValidId(data.counterId) &&
+      isValidAuthorUid(data.authorUid) &&
+      data.classroomCode is string &&
+      data.classroomCode == 'KHOI12_2027' &&
+      data.examId is number &&
+      data.examId >= 1 &&
+      data.seq is number &&
+      data.seq >= 0 &&
+      data.seq <= 1000000000 &&
+      data.lastCode is string &&
+      data.lastCode.size() >= 4 &&
+      data.lastCode.size() <= 10 &&
+      data.updatedAt == request.time;
+    }
+
     // Collection: /examSubmissions/{submissionId}
     match /examSubmissions/{submissionId} {
       allow get: if isValidId(submissionId) && existing().classroomCode == 'KHOI12_2027';
@@ -179,6 +214,29 @@ service cloud.firestore {
       allow update: if false;
 
       allow delete: if isValidId(studentId) && existing().classroomCode == 'KHOI12_2027';
+    }
+
+    // Collection: /examCodeCounters/{counterId}
+    match /examCodeCounters/{counterId} {
+      allow get: if isValidId(counterId) && existing().classroomCode == 'KHOI12_2027';
+
+      allow list: if existing().classroomCode == 'KHOI12_2027';
+
+      allow create: if isValidId(counterId) &&
+        incoming().counterId == counterId &&
+        isValidExamCodeCounter(incoming());
+
+      allow update: if (
+        isValidId(counterId) &&
+        isValidExamCodeCounter(incoming()) &&
+        incoming().counterId == existing().counterId &&
+        incoming().classroomCode == existing().classroomCode &&
+        incoming().examId == existing().examId &&
+        incoming().seq == existing().seq + 1 &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['authorUid', 'seq', 'lastCode', 'updatedAt'])
+      );
+
+      allow delete: if false;
     }
   }
 }

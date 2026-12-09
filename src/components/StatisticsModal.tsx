@@ -13,6 +13,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { LeaderboardEntry, StudentRecord, ExamRecord } from '../types';
+import { stripExamCodeFromTitle, extractExamCodeFromTitle } from '../lib/examCodeMixer';
 
 interface StatisticsModalProps {
   isOpen: boolean;
@@ -189,7 +190,7 @@ export const StatisticsModal: React.FC<StatisticsModalProps> = ({
         );
         item.lastDate = Math.max(...item.attempts.map((a) => a.date || 0));
         item.distinctExamCount = new Set(
-          item.attempts.map((a) => a.examTitle || 'Đề 01')
+          item.attempts.map((a) => stripExamCodeFromTitle(a.examTitle || 'Đề 01'))
         ).size;
       }
     });
@@ -275,7 +276,7 @@ export const StatisticsModal: React.FC<StatisticsModalProps> = ({
       ) {
         return;
       }
-      const title = (sub.examTitle || 'Đề 01').trim();
+      const title = stripExamCodeFromTitle(sub.examTitle || 'Đề 01');
       if (!map.has(title)) {
         map.set(title, {
           examId: sub.examId,
@@ -661,7 +662,7 @@ export const StatisticsModal: React.FC<StatisticsModalProps> = ({
                     const isExpanded = expandedStudentKey === st.key;
                     const completedExamMap = new Map<string, number>();
                     st.attempts.forEach((a) => {
-                      const t = (a.examTitle || 'Đề 01').trim();
+                      const t = stripExamCodeFromTitle(a.examTitle || 'Đề 01');
                       const prevBest = completedExamMap.get(t) ?? -1;
                       if (a.score > prevBest) completedExamMap.set(t, a.score);
                     });
@@ -1167,6 +1168,7 @@ export const StatisticsModal: React.FC<StatisticsModalProps> = ({
                               <th className="py-2.5 px-3 font-extrabold text-center w-14">Hạng</th>
                               <th className="py-2.5 px-3 font-extrabold">Họ và tên học sinh</th>
                               <th className="py-2.5 px-3 font-extrabold text-center">Lớp</th>
+                              <th className="py-2.5 px-3 font-extrabold text-center">Mã đề</th>
                               <th className="py-2.5 px-3 font-extrabold text-center">Tổng điểm</th>
                               <th className="py-2.5 px-3 font-extrabold text-center">Phần I</th>
                               <th className="py-2.5 px-3 font-extrabold text-center">Phần II</th>
@@ -1177,7 +1179,12 @@ export const StatisticsModal: React.FC<StatisticsModalProps> = ({
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[#1e345e]/60">
-                            {activeExamStat.attempts.map((att, idx) => (
+                            {activeExamStat.attempts.map((att, idx) => {
+                              const codeBadge =
+                                att.examCode ||
+                                extractExamCodeFromTitle(att.examTitle) ||
+                                '2701';
+                              return (
                               <tr
                                 key={att.id || idx}
                                 className="bg-[#08122c] hover:bg-[#0e1e45] transition-colors"
@@ -1205,6 +1212,11 @@ export const StatisticsModal: React.FC<StatisticsModalProps> = ({
                                 <td className="py-2.5 px-3 text-center">
                                   <span className="px-2 py-0.5 rounded bg-indigo-950 border border-indigo-400/50 text-indigo-200 font-bold text-xs">
                                     {att.className || '—'}
+                                  </span>
+                                </td>
+                                <td className="py-2.5 px-3 text-center">
+                                  <span className="px-2 py-0.5 rounded bg-amber-950/90 border border-amber-400/60 text-amber-300 font-mono font-black text-xs">
+                                    Mã {codeBadge}
                                   </span>
                                 </td>
                                 <td className="py-2.5 px-3 text-center font-mono font-black text-amber-300 text-sm">
@@ -1243,7 +1255,8 @@ export const StatisticsModal: React.FC<StatisticsModalProps> = ({
                                   {formatDate(att.date)}
                                 </td>
                               </tr>
-                            ))}
+                              );
+                            })}
                           </tbody>
                         </table>
                       </div>

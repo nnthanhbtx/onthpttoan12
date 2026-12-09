@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
-import { ExamRecord, Question } from '../types';
-import { FileText, Sparkles, Trash2, Edit3, CheckCircle, PlusCircle, Award, BookOpen, Clock } from 'lucide-react';
+import { ExamRecord } from '../types';
+import { Sparkles, Trash2, Edit3, CheckCircle, PlusCircle, BookOpen, Clock, Shuffle } from 'lucide-react';
+import { EXAM_CODES_27XX, ExamCode27xx } from '../lib/examCodeMixer';
 
 interface ExamBankModalProps {
   isOpen: boolean;
   onClose: () => void;
   exams: ExamRecord[];
   currentExamId: number;
-  onSelectExam: (exam: ExamRecord) => void;
+  currentExamCode?: ExamCode27xx;
+  onSelectExam: (exam: ExamRecord, forcedCode?: ExamCode27xx) => void;
   onGenerateSimilar?: (baseExam: ExamRecord) => void;
   onDeleteExam?: (examId: number) => void;
   onRenameExam?: (examId: number, newTitle: string) => void;
@@ -23,6 +25,7 @@ export const ExamBankModal: React.FC<ExamBankModalProps> = ({
   onClose,
   exams,
   currentExamId,
+  currentExamCode = '2701',
   onSelectExam,
   onGenerateSimilar,
   onDeleteExam,
@@ -86,10 +89,10 @@ export const ExamBankModal: React.FC<ExamBankModalProps> = ({
             </div>
             <div>
               <h2 className="text-sm sm:text-lg font-black text-[#facc15] tracking-wide uppercase font-serif">
-                NGÂN HÀNG ĐỀ THI TRẮC NGHIỆM
+                NGÂN HÀNG ĐỀ THI TRẮC NGHIỆM ({exams.length} ĐỀ GỐC × 4 MÃ ĐỀ 27xx)
               </h2>
               <p className="text-[10px] sm:text-xs text-slate-300 font-medium">
-                Tất cả đề thi lưu sẵn ({exams.length} đề) • Người chơi tự do chọn đề làm bài
+                Mỗi đề gốc tự động trộn thành 4 mã đề (2701 • 2702 • 2703 • 2704) • 2 học sinh chọn liên tiếp nhận 2 mã đề khác nhau
               </p>
             </div>
           </div>
@@ -188,7 +191,7 @@ export const ExamBankModal: React.FC<ExamBankModalProps> = ({
               Không tìm thấy đề thi nào phù hợp.
             </div>
           ) : (
-            filteredExams.map((exam, idx) => {
+            filteredExams.map((exam) => {
               const isSelected = exam.id === currentExamId;
               const p1Count = exam.questions.filter((q) => q.section === 'PART_I').length;
               const p2Count = exam.questions.filter((q) => q.section === 'PART_II').length;
@@ -240,7 +243,7 @@ export const ExamBankModal: React.FC<ExamBankModalProps> = ({
                             </h3>
                             {isSelected && (
                               <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-[10px] font-bold flex items-center gap-1">
-                                <CheckCircle size={10} /> ĐANG CHỌN
+                                <CheckCircle size={10} /> ĐANG CHỌN (MÃ ĐỀ {currentExamCode})
                               </span>
                             )}
                           </>
@@ -250,7 +253,7 @@ export const ExamBankModal: React.FC<ExamBankModalProps> = ({
                       {/* Details Capsule */}
                       <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-300">
                         <span className="bg-[#0f172a] px-2 py-0.5 rounded border border-[#1e345e] font-semibold text-slate-200">
-                          {exam.questions.length} câu hỏi ({p1Count} P.I + {p2Count} P.II + {p3Count} P.III)
+                          {exam.questions.length} câu ({p1Count} P.I + {p2Count} P.II + {p3Count} P.III)
                         </span>
                         <span className="flex items-center gap-1 text-slate-400">
                           <Clock size={12} />
@@ -258,28 +261,57 @@ export const ExamBankModal: React.FC<ExamBankModalProps> = ({
                             day: '2-digit',
                             month: '2-digit',
                             year: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit',
                           })}
                         </span>
+                      </div>
+
+                      {/* 4 Shuffled Exam Codes (2701, 2702, 2703, 2704) */}
+                      <div className="mt-2 flex items-center gap-1.5 flex-wrap">
+                        <span className="text-[11px] font-bold text-cyan-300 flex items-center gap-1">
+                          <Shuffle size={12} />
+                          <span>4 mã đề trộn:</span>
+                        </span>
+                        {EXAM_CODES_27XX.map((code) => {
+                          const isCurrentCode = isSelected && currentExamCode === code;
+                          return (
+                            <button
+                              key={code}
+                              type="button"
+                              onClick={() => {
+                                onSelectExam(exam, code);
+                                onClose();
+                              }}
+                              className={`px-2 py-0.5 rounded text-[11px] font-mono font-extrabold border transition cursor-pointer ${
+                                isCurrentCode
+                                  ? 'bg-amber-400 text-slate-950 border-amber-300 shadow'
+                                  : 'bg-[#071128] text-slate-300 border-[#1e345e] hover:border-amber-400/60 hover:text-amber-300'
+                              }`}
+                              title={`Chọn ${exam.title} - Mã đề ${code}`}
+                            >
+                              Mã {code}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
 
                     {/* Action buttons */}
                     <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap justify-end">
-                      {/* Select Exam */}
+                      {/* Select Exam (Auto-rotates to next 27xx code on every selection!) */}
                       <button
                         onClick={() => {
                           onSelectExam(exam);
                           onClose();
                         }}
-                        className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition-all shadow active:scale-95 cursor-pointer ${
+                        className={`px-3.5 py-2 rounded-lg text-xs font-extrabold transition-all shadow active:scale-95 cursor-pointer flex items-center gap-1.5 ${
                           isSelected
                             ? 'bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-400/70'
                             : 'bg-gradient-to-b from-[#facc15] to-[#eab308] text-slate-950 hover:brightness-110'
                         }`}
+                        title="Chọn đề này (Hệ thống tự động phát mã đề 27xx khác với học sinh trước)"
                       >
-                        {isSelected ? 'ĐANG CHỌN' : 'CHƯA CHỌN'}
+                        <Shuffle size={13} />
+                        <span>{isSelected ? `ĐỔI MÃ ĐỀ KẾ TIẾP` : 'CHỌN ĐỀ (TRỘN MÃ 27xx)'}</span>
                       </button>
 
                       {/* Owner actions: Generate Similar, Rename & Delete */}

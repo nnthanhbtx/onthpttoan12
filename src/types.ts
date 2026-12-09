@@ -103,5 +103,6 @@ export interface LeaderboardEntry {
   violationCount?: number;
   examId?: number;
   examTitle?: string;
+  examCode?: string;
 }
 

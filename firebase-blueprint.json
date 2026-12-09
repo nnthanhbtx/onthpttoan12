@@ -167,6 +167,62 @@
         "className",
         "createdAt"
       ]
+    },
+    "ExamCodeCounter": {
+      "title": "ExamCodeCounter",
+      "description": "Tracks the atomic round-robin sequence for a base exam so consecutive students receive different 27xx exam codes.",
+      "type": "object",
+      "properties": {
+        "counterId": {
+          "type": "string",
+          "description": "Unique identifier for the exam code counter (e.g. exam_17).",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "UID or PUBLIC_STUDENT_KHOI12 identifier.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "classroomCode": {
+          "type": "string",
+          "description": "Shared classroom code (KHOI12_2027).",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "examId": {
+          "type": "number",
+          "description": "Base exam numeric ID."
+        },
+        "seq": {
+          "type": "number",
+          "description": "Monotonically increasing sequence counter for assigning 4 exam codes (2701-2704)."
+        },
+        "lastCode": {
+          "type": "string",
+          "description": "Most recently assigned 4-digit exam code (e.g. 2701, 2702, 2703, 2704).",
+          "minLength": 4,
+          "maxLength": 10
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest code assignment."
+        }
+      },
+      "required": [
+        "counterId",
+        "authorUid",
+        "classroomCode",
+        "examId",
+        "seq",
+        "lastCode",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -181,6 +237,12 @@
         "$ref": "#/entities/StudentRoster"
       },
       "description": "Stores synchronized Grade 12 class roster entries."
+    },
+    "/examCodeCounters/{counterId}": {
+      "schema": {
+        "$ref": "#/entities/ExamCodeCounter"
+      },
+      "description": "Stores atomic round-robin counters for assigning distinct 27xx exam codes to consecutive students."
     }
   }
 }

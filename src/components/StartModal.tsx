@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { BookOpen, ShieldCheck, Lock, Users } from 'lucide-react';
+import { BookOpen, ShieldCheck, Lock, Users, Shuffle } from 'lucide-react';
 import { StudentRecord } from '../types';
 
 interface StartModalProps {
@@ -7,6 +7,7 @@ interface StartModalProps {
   onClose: () => void;
   onStart: (name: string, className: string) => void;
   currentExamTitle?: string;
+  currentExamCode?: string;
   totalQuestions?: number;
   onOpenExamBank?: () => void;
   onOpenClassList?: () => void;
@@ -21,6 +22,7 @@ export const StartModal: React.FC<StartModalProps> = ({
   onClose,
   onStart,
   currentExamTitle = 'Đề 01',
+  currentExamCode = '2701',
   totalQuestions = 22,
   onOpenExamBank,
   onOpenClassList,
@@ -95,33 +97,42 @@ export const StartModal: React.FC<StartModalProps> = ({
         {/* Form Body */}
         <div className="p-5 sm:p-6 space-y-4">
           {/* Active Exam Badge */}
-          <div className="p-3 rounded-xl bg-[#09132c] border border-[#1e345e] flex items-center justify-between gap-2 shadow-inner">
-            <div className="min-w-0 flex-1">
-              <span className="text-[10px] uppercase font-bold text-amber-400 tracking-wider block">
-                ĐỀ THI ĐANG CHỌN:
-              </span>
-              <div className="font-extrabold text-sm text-white truncate flex items-center gap-1.5 mt-0.5">
-                <BookOpen size={14} className="text-amber-400 shrink-0" />
-                <span className="truncate">{currentExamTitle}</span>
+          <div className="p-3 rounded-xl bg-[#09132c] border border-[#1e345e] space-y-2 shadow-inner">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <span className="text-[10px] uppercase font-bold text-amber-400 tracking-wider block">
+                  ĐỀ GỐC & MÃ ĐỀ ĐƯỢC PHÁT TỰ ĐỘNG:
+                </span>
+                <div className="font-extrabold text-sm text-white flex items-center gap-1.5 flex-wrap mt-0.5">
+                  <BookOpen size={14} className="text-amber-400 shrink-0" />
+                  <span>{currentExamTitle}</span>
+                  <span className="px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 font-mono font-black text-xs flex items-center gap-1 shadow">
+                    <Shuffle size={11} />
+                    <span>MÃ ĐỀ {currentExamCode}</span>
+                  </span>
+                </div>
+                <span className="text-[11px] text-slate-400 font-medium block mt-0.5">
+                  {totalQuestions} câu hỏi (Phần I, II, III) • Thời gian: 90 phút
+                </span>
               </div>
-              <span className="text-[11px] text-slate-400 font-medium">
-                {totalQuestions} câu hỏi (Phần I, II, III) • Thời gian: 90 phút
-              </span>
-            </div>
 
-            {onOpenExamBank && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenExamBank();
-                }}
-                className="px-2.5 py-1.5 rounded-lg bg-indigo-900/80 border border-indigo-500/60 hover:bg-indigo-800 text-indigo-200 text-xs font-bold shrink-0 transition-colors cursor-pointer"
-                title="Mở ngân hàng đề để chọn đề thi khác"
-              >
-                Đổi đề khác
-              </button>
-            )}
+              {onOpenExamBank && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenExamBank();
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-indigo-900/80 border border-indigo-500/60 hover:bg-indigo-800 text-indigo-200 text-xs font-bold shrink-0 transition-colors cursor-pointer"
+                  title="Mở ngân hàng đề để chọn đề thi khác"
+                >
+                  Đổi đề khác
+                </button>
+              )}
+            </div>
+            <div className="pt-1.5 border-t border-[#1e345e]/80 text-[10px] text-cyan-300 font-medium leading-snug">
+              🎲 Đề gốc được tự động trộn thành 4 mã đề (<strong>2701 • 2702 • 2703 • 2704</strong>). Hai học sinh chọn cùng đề gốc liên tiếp nhau sẽ tự động nhận 2 mã đề khác nhau.
+            </div>
           </div>
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
