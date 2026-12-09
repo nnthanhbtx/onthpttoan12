@@ -118,6 +118,15 @@ export async function signOutFirebase(): Promise<void> {
 export { onAuthStateChanged };
 export type { User };
 
+export const MAX_CLOUD_RECORDS = 5000;
+
+function roundTwoDecimals(val: unknown, minVal: number, maxVal: number): number {
+  const num = Number(val ?? 0);
+  if (Number.isNaN(num)) return minVal;
+  const clamped = Math.min(maxVal, Math.max(minVal, num));
+  return Math.round(clamped * 100) / 100;
+}
+
 export async function saveSubmissionToFirestore(
   entry: LeaderboardEntry
 ): Promise<void> {
@@ -131,21 +140,37 @@ export async function saveSubmissionToFirestore(
   );
   const path = `examSubmissions/${submissionId}`;
 
+  const cleanPlayerName =
+    String(entry.playerName || 'Học sinh').trim().slice(0, 120) || 'Học sinh';
+  const cleanClassName =
+    String(entry.className || '12A1').trim().toUpperCase().slice(0, 40) || '12A1';
+  const cleanExamTitle =
+    String(entry.examTitle || 'Đề 01').trim().slice(0, 120) || 'Đề 01';
+
   const payload = {
     submissionId,
     authorUid,
     classroomCode: CLASSROOM_CODE,
-    playerName: String(entry.playerName || 'Học sinh').trim().slice(0, 120),
-    className: String(entry.className || '12A1').trim().toUpperCase().slice(0, 40),
-    examId: Math.max(1, Number(entry.examId || 1)),
-    examTitle: String(entry.examTitle || 'Đề 01').trim().slice(0, 120),
-    score: Math.min(10, Math.max(0, Number(entry.score || 0))),
-    partIScore: Math.min(3, Math.max(0, Number(entry.partIScore ?? 0))),
-    partIIScore: Math.min(4, Math.max(0, Number(entry.partIIScore ?? 0))),
-    partIIIScore: Math.min(3, Math.max(0, Number(entry.partIIIScore ?? 0))),
-    totalCorrectPartI: Math.min(12, Math.max(0, Number(entry.totalCorrectPartI ?? 0))),
-    totalCorrectPartII: Math.min(4, Math.max(0, Number(entry.totalCorrectPartII ?? 0))),
-    totalCorrectPartIII: Math.min(6, Math.max(0, Number(entry.totalCorrectPartIII ?? 0))),
+    playerName: cleanPlayerName,
+    className: cleanClassName,
+    examId: Math.max(1, Math.round(Number(entry.examId || 1))),
+    examTitle: cleanExamTitle,
+    score: roundTwoDecimals(entry.score, 0, 10),
+    partIScore: roundTwoDecimals(entry.partIScore, 0, 3),
+    partIIScore: roundTwoDecimals(entry.partIIScore, 0, 4),
+    partIIIScore: roundTwoDecimals(entry.partIIIScore, 0, 3),
+    totalCorrectPartI: Math.min(
+      12,
+      Math.max(0, Math.round(Number(entry.totalCorrectPartI ?? 0)))
+    ),
+    totalCorrectPartII: Math.min(
+      4,
+      Math.max(0, Math.round(Number(entry.totalCorrectPartII ?? 0)))
+    ),
+    totalCorrectPartIII: Math.min(
+      6,
+      Math.max(0, Math.round(Number(entry.totalCorrectPartIII ?? 0)))
+    ),
     timeSpentSeconds: Math.min(
       10800,
       Math.max(0, Math.round(Number(entry.timeSpentSeconds || 0)))
@@ -175,12 +200,17 @@ export async function saveStudentToFirestore(
   const studentId = sanitizeFirestoreId(student.id);
   const path = `studentRoster/${studentId}`;
 
+  const cleanName =
+    String(student.name || 'Học sinh').trim().slice(0, 120) || 'Học sinh';
+  const cleanClassName =
+    String(student.className || '12A1').trim().toUpperCase().slice(0, 40) || '12A1';
+
   const payload = {
     studentId,
     authorUid,
     classroomCode: CLASSROOM_CODE,
-    name: String(student.name || 'Học sinh').trim().slice(0, 120),
-    className: String(student.className || '12A1').trim().toUpperCase().slice(0, 40),
+    name: cleanName,
+    className: cleanClassName,
     createdAt: serverTimestamp(),
   };
 
@@ -223,7 +253,7 @@ export async function clearAllSubmissionsFromFirestore(): Promise<void> {
     const q = query(
       collection(db, path),
       where('classroomCode', '==', CLASSROOM_CODE),
-      limit(500)
+      limit(MAX_CLOUD_RECORDS)
     );
     const snap = await getDocs(q);
     const promises: Promise<void>[] = [];
@@ -236,6 +266,62 @@ export async function clearAllSubmissionsFromFirestore(): Promise<void> {
   }
 }
 
+export async function fetchLatestFirestoreData(): Promise<{
+  submissions: LeaderboardEntry[];
+  students: StudentRecord[];
+}> {
+  const subQuery = query(
+    collection(db, 'examSubmissions'),
+    where('classroomCode', '==', CLASSROOM_CODE),
+    limit(MAX_CLOUD_RECORDS)
+  );
+  const rosterQuery = query(
+    collection(db, 'studentRoster'),
+    where('classroomCode', '==', CLASSROOM_CODE),
+    limit(MAX_CLOUD_RECORDS)
+  );
+
+  const [subSnap, rosterSnap] = await Promise.all([
+    getDocs(subQuery),
+    getDocs(rosterQuery),
+  ]);
+
+  const submissions: LeaderboardEntry[] = [];
+  subSnap.forEach((docSnap) => {
+    const d = docSnap.data();
+    submissions.push({
+      id: d.submissionId || docSnap.id,
+      playerName: d.playerName || 'Học sinh',
+      className: d.className || '12A1',
+      examId: d.examId || 1,
+      examTitle: d.examTitle || 'Đề 01',
+      score: Number(d.score || 0),
+      partIScore: Number(d.partIScore ?? 0),
+      partIIScore: Number(d.partIIScore ?? 0),
+      partIIIScore: Number(d.partIIIScore ?? 0),
+      totalCorrectPartI: Number(d.totalCorrectPartI ?? 0),
+      totalCorrectPartII: Number(d.totalCorrectPartII ?? 0),
+      totalCorrectPartIII: Number(d.totalCorrectPartIII ?? 0),
+      timeSpentSeconds: Number(d.timeSpentSeconds || 0),
+      violationCount: Number(d.violationCount || 0),
+      date: Number(d.submittedAtMs || Date.now()),
+    });
+  });
+
+  const students: StudentRecord[] = [];
+  rosterSnap.forEach((docSnap) => {
+    const d = docSnap.data();
+    students.push({
+      id: d.studentId || docSnap.id,
+      name: d.name || 'Học sinh',
+      className: d.className || '12A1',
+      createdAt: Date.now(),
+    });
+  });
+
+  return { submissions, students };
+}
+
 export function subscribeToFirestoreSubmissions(
   onUpdate: (entries: LeaderboardEntry[], newlyAdded?: LeaderboardEntry[]) => void
 ): () => void {
@@ -243,7 +329,7 @@ export function subscribeToFirestoreSubmissions(
   const q = query(
     collection(db, path),
     where('classroomCode', '==', CLASSROOM_CODE),
-    limit(500)
+    limit(MAX_CLOUD_RECORDS)
   );
 
   let isInitialLoad = true;
@@ -316,7 +402,7 @@ export function subscribeToFirestoreRoster(
   const q = query(
     collection(db, path),
     where('classroomCode', '==', CLASSROOM_CODE),
-    limit(500)
+    limit(MAX_CLOUD_RECORDS)
   );
 
   return onSnapshot(

@@ -41,6 +41,7 @@ import {
   saveStudentToFirestore,
   deleteStudentFromFirestore,
   clearAllSubmissionsFromFirestore,
+  fetchLatestFirestoreData,
   subscribeToFirestoreSubmissions,
   subscribeToFirestoreRoster,
 } from './lib/firebase';
@@ -557,6 +558,11 @@ export default function App() {
   const [isLiveConnected, setIsLiveConnected] = useState(false);
   const [lastSyncedTime, setLastSyncedTime] = useState<number | null>(null);
   const [liveToastMsg, setLiveToastMsg] = useState<string>('');
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<
+    'idle' | 'sending' | 'synced' | 'error'
+  >('synced');
+  const [lastSubmittedEntry, setLastSubmittedEntry] =
+    useState<LeaderboardEntry | null>(null);
   const [mobileTab, setMobileTab] = useState<'question' | 'controls' | 'grid'>('question');
 
   const [playerInfo, setPlayerInfo] = useState<{name: string, className: string}>(() => {
@@ -1514,10 +1520,21 @@ export default function App() {
     return unsub;
   }, []);
 
-  // 2. Subscribe to Firebase Firestore live collections unconditionally once authReady
-  // Works on both onthpttoan12.vercel.app and AI Studio without requiring student/teacher login
+  // 2. Subscribe to Firebase Firestore live collections
+  // Pauses background listener ONLY while a student is actively taking a timed exam (and not viewing stats/class modals)
+  // so 1,000+ simultaneous Grade 12 test-takers do not fan out unnecessary reads during the test,
+  // while the teacher's dashboard & any post-submission screen stays 100% live (< 0.3s latency).
+  const isActivelyTakingExamOnly =
+    isStarted &&
+    !isSubmitted &&
+    !isTeacherMode &&
+    !isStatisticsOpen &&
+    !isClassListOpen &&
+    !isLeaderboardOpen &&
+    !isShareClassroomOpen;
+
   useEffect(() => {
-    if (!authReady) return;
+    if (!authReady || isActivelyTakingExamOnly) return;
 
     const unsubSubs = subscribeToFirestoreSubmissions((cloudEntries, newlyAdded) => {
       setIsLiveConnected(true);
@@ -1549,7 +1566,7 @@ export default function App() {
       unsubSubs();
       unsubRoster();
     };
-  }, [authReady]);
+  }, [authReady, isActivelyTakingExamOnly]);
 
   // 3. Connect to Real-Time Server-Sent Events (SSE) Classroom Stream (/api/classroom-sync/stream)
   useEffect(() => {
@@ -1614,6 +1631,16 @@ export default function App() {
   };
 
   const handleSyncAllToCloud = async () => {
+    try {
+      const latest = await fetchLatestFirestoreData();
+      mergeSubmissions(latest.submissions);
+      mergeStudents(latest.students);
+      mergeClasses([
+        ...latest.submissions.map((e) => e.className || ''),
+        ...latest.students.map((s) => s.className || ''),
+      ]);
+      setIsLiveConnected(true);
+    } catch {}
     for (const st of students) {
       await saveStudentToFirestore(st).catch(() => {});
     }
@@ -1732,10 +1759,13 @@ export default function App() {
     examId?: number;
     examTitle?: string;
   }) => {
+    const cleanPlayerName = (scoreData.playerName || 'Học sinh').trim() || 'Học sinh';
+    const cleanClassName = (scoreData.className || '12A1').trim().toUpperCase() || '12A1';
+
     const entry: LeaderboardEntry = {
       id: `sub_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      playerName: scoreData.playerName,
-      className: (scoreData.className || '12A1').trim().toUpperCase(),
+      playerName: cleanPlayerName,
+      className: cleanClassName,
       score: scoreData.score,
       partIScore: scoreData.partIScore,
       partIIScore: scoreData.partIIScore,
@@ -1750,14 +1780,21 @@ export default function App() {
       examTitle: scoreData.examTitle || currentExamTitle,
     };
 
-    if (scoreData.playerName) {
-      handleAddStudent(scoreData.playerName, scoreData.className || '12A1');
-    }
-
+    handleAddStudent(cleanPlayerName, cleanClassName);
     setSubmissionHistory((prev) => [entry, ...prev]);
+    setLastSubmittedEntry(entry);
+    setCloudSyncStatus('sending');
 
     // 1. Always save directly to Firebase Cloud Firestore (works on onthpttoan12.vercel.app & AI Studio)
-    saveSubmissionToFirestore(entry).catch(() => {});
+    saveSubmissionToFirestore(entry)
+      .then(() => {
+        setCloudSyncStatus('synced');
+        setIsLiveConnected(true);
+        setLastSyncedTime(Date.now());
+      })
+      .catch(() => {
+        setCloudSyncStatus('error');
+      });
 
     // 2. Also push to local server SSE relay if available
     fetch('/api/classroom-sync/submit', {
@@ -1867,24 +1904,22 @@ export default function App() {
     // Play victory celebration fanfare (SubmitModal triggers confetti cleanly)
     soundFx.playCelebration();
 
-    // Auto-save score if we have player info
-    if (playerInfo.name) {
-      handleSaveScore({
-        playerName: playerInfo.name,
-        className: playerInfo.className,
-        score: totalScore,
-        partIScore: p1Score,
-        partIIScore: p2Score,
-        partIIIScore: p3Score,
-        totalCorrectPartI: p1Correct,
-        totalCorrectPartII: p2CorrectFull,
-        totalCorrectPartIII: p3Correct,
-        timeSpentSeconds: timeSpent,
-        violationCount: violationCount,
-        examId: currentExamId,
-        examTitle: currentExamTitle,
-      });
-    }
+    // Always auto-save score to Cloud Firestore immediately upon submission
+    handleSaveScore({
+      playerName: playerInfo.name || 'Học sinh',
+      className: playerInfo.className || '12A1',
+      score: totalScore,
+      partIScore: p1Score,
+      partIIScore: p2Score,
+      partIIIScore: p3Score,
+      totalCorrectPartI: p1Correct,
+      totalCorrectPartII: p2CorrectFull,
+      totalCorrectPartIII: p3Correct,
+      timeSpentSeconds: timeSpent,
+      violationCount: violationCount,
+      examId: currentExamId,
+      examTitle: currentExamTitle,
+    });
   };
 
   // Format timer for mobile top bar
@@ -2235,6 +2270,22 @@ export default function App() {
         totalPartI={partIQuestions.length}
         totalPartII={partIIQuestions.length}
         totalPartIII={partIIIQuestions.length}
+        studentName={playerInfo.name || 'Học sinh'}
+        className={playerInfo.className || '12A1'}
+        cloudSyncStatus={cloudSyncStatus}
+        onRetryCloudSync={() => {
+          if (!lastSubmittedEntry) return;
+          setCloudSyncStatus('sending');
+          saveSubmissionToFirestore(lastSubmittedEntry)
+            .then(() => {
+              setCloudSyncStatus('synced');
+              setIsLiveConnected(true);
+              setLastSyncedTime(Date.now());
+            })
+            .catch(() => {
+              setCloudSyncStatus('error');
+            });
+        }}
       />
 
       <Leaderboard 
@@ -2305,6 +2356,8 @@ export default function App() {
         initialStudentFilter={statisticsStudentFilter}
         onSelectExamToTake={handleSelectHistoryExam}
         onClearAllSubmissions={handleClearAllSubmissions}
+        onRefreshCloud={handleSyncAllToCloud}
+        isLiveConnected={isLiveConnected}
       />
 
       {/* Word File Import Modal */}

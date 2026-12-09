@@ -4,16 +4,13 @@ import {
   UserCheck,
   FileText,
   Search,
-  Trophy,
-  Clock,
-  AlertTriangle,
   ChevronDown,
   ChevronUp,
   BookOpen,
-  Award,
   Trash2,
-  CheckCircle2,
   Play,
+  Download,
+  RefreshCw,
 } from 'lucide-react';
 import { LeaderboardEntry, StudentRecord, ExamRecord } from '../types';
 
@@ -28,6 +25,8 @@ interface StatisticsModalProps {
   initialStudentFilter?: { name: string; className: string } | null;
   onSelectExamToTake?: (exam: ExamRecord) => void;
   onClearAllSubmissions?: () => void;
+  onRefreshCloud?: () => Promise<void>;
+  isLiveConnected?: boolean;
 }
 
 export const StatisticsModal: React.FC<StatisticsModalProps> = ({
@@ -41,6 +40,8 @@ export const StatisticsModal: React.FC<StatisticsModalProps> = ({
   initialStudentFilter = null,
   onSelectExamToTake,
   onClearAllSubmissions,
+  onRefreshCloud,
+  isLiveConnected = true,
 }) => {
   const [activeTab, setActiveTab] = useState<'BY_STUDENT' | 'BY_EXAM'>(initialTab);
   const [selectedClass, setSelectedClass] = useState<string>('ALL');
@@ -48,6 +49,7 @@ export const StatisticsModal: React.FC<StatisticsModalProps> = ({
   const [expandedStudentKey, setExpandedStudentKey] = useState<string | null>(null);
   const [selectedExamTitle, setSelectedExamTitle] = useState<string>('ALL');
   const [confirmClear, setConfirmClear] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -380,6 +382,80 @@ export const StatisticsModal: React.FC<StatisticsModalProps> = ({
     };
   }, [submissions, selectedClass, filteredStudentStats]);
 
+  const handleExportExcelCsv = () => {
+    const escapeCsv = (val: unknown) => {
+      const str = String(val ?? '').replace(/"/g, '""');
+      return `"${str}"`;
+    };
+
+    const rows: string[] = [];
+    rows.push(
+      [
+        'STT',
+        'Họ và tên học sinh',
+        'Lớp',
+        'Đề thi',
+        'Tổng điểm (10đ)',
+        'Điểm Phần I (3đ)',
+        'Điểm Phần II (4đ)',
+        'Điểm Phần III (3đ)',
+        'Số câu đúng Phần I (/12)',
+        'Số câu đúng Phần II (/4)',
+        'Số câu đúng Phần III (/6)',
+        'Thời gian làm bài',
+        'Số lần vi phạm rời màn hình',
+        'Thời điểm nộp bài',
+      ]
+        .map(escapeCsv)
+        .join(',')
+    );
+
+    const listToExport =
+      selectedClass === 'ALL'
+        ? submissions
+        : submissions.filter(
+            (s) =>
+              (s.className || 'Chưa phân lớp').trim().toLowerCase() ===
+              selectedClass.toLowerCase()
+          );
+
+    listToExport.forEach((sub, index) => {
+      rows.push(
+        [
+          index + 1,
+          sub.playerName || 'Học sinh',
+          sub.className || '12A1',
+          sub.examTitle || 'Đề 01',
+          (sub.score || 0).toFixed(2),
+          (sub.partIScore ?? 0).toFixed(2),
+          (sub.partIIScore ?? 0).toFixed(2),
+          (sub.partIIIScore ?? 0).toFixed(2),
+          sub.totalCorrectPartI ?? 0,
+          sub.totalCorrectPartII ?? 0,
+          sub.totalCorrectPartIII ?? 0,
+          formatDuration(sub.timeSpentSeconds || 0),
+          sub.violationCount || 0,
+          formatDate(sub.date || Date.now()),
+        ]
+          .map(escapeCsv)
+          .join(',')
+      );
+    });
+
+    const csvContent = '\uFEFF' + rows.join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `Thong_Ke_Ket_Qua_Toan12_${new Date()
+      .toISOString()
+      .slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -392,22 +468,64 @@ export const StatisticsModal: React.FC<StatisticsModalProps> = ({
               <BarChart3 size={20} />
             </div>
             <div className="min-w-0">
-              <h2 className="text-base sm:text-xl font-black text-[#facc15] uppercase tracking-wider truncate">
-                THỐNG KÊ KẾT QUẢ HỌC TẬP & ĐỀ THI
-              </h2>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-base sm:text-xl font-black text-[#facc15] uppercase tracking-wider truncate">
+                  THỐNG KÊ KẾT QUẢ HỌC TẬP & ĐỀ THI
+                </h2>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border flex items-center gap-1 ${
+                    isLiveConnected
+                      ? 'bg-emerald-950/90 border-emerald-400/60 text-emerald-300'
+                      : 'bg-slate-800 border-slate-600 text-slate-300'
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      isLiveConnected ? 'bg-emerald-400 animate-ping' : 'bg-slate-400'
+                    }`}
+                  />
+                  <span>CLOUD LIVE • TỐI ĐA 5.000 LƯỢT TRỰC TIẾP</span>
+                </span>
+              </div>
               <p className="text-[11px] sm:text-xs text-slate-300 truncate">
-                Theo dõi chi tiết kết quả làm bài theo từng học sinh và thống kê phổ điểm của từng đề thi
+                Tự động cập nhật tức thì từ link onthpttoan12.vercel.app ngay sau khi học sinh bấm Nộp bài
               </p>
             </div>
           </div>
 
-          <button
-            onClick={onClose}
-            className="w-8 h-8 rounded-lg bg-slate-800/80 hover:bg-rose-600 text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer shrink-0 font-bold"
-            title="Đóng"
-          >
-            ✕
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {onRefreshCloud && (
+              <button
+                type="button"
+                onClick={async () => {
+                  setIsRefreshing(true);
+                  await onRefreshCloud();
+                  setIsRefreshing(false);
+                }}
+                className="px-2.5 py-1.5 rounded-lg bg-sky-950/80 hover:bg-sky-900 border border-sky-400/60 text-sky-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition"
+                title="Làm mới dữ liệu từ Firebase Cloud ngay lập tức"
+              >
+                <RefreshCw size={13} className={isRefreshing ? 'animate-spin' : ''} />
+                <span className="hidden sm:inline">Đồng bộ Cloud</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleExportExcelCsv}
+              className="px-2.5 py-1.5 rounded-lg bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-400/60 text-emerald-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition"
+              title="Tải file Excel (.CSV) toàn bộ bảng điểm về máy tính"
+            >
+              <Download size={13} />
+              <span className="hidden sm:inline">Xuất Excel (.CSV)</span>
+            </button>
+            <button
+              onClick={onClose}
+              className="w-8 h-8 rounded-lg bg-slate-800/80 hover:bg-rose-600 text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer shrink-0 font-bold"
+              title="Đóng"
+            >
+              ✕
+            </button>
+          </div>
         </div>
 
         {/* Top 2 Main Sub-Menu Tabs inside Thống Kê */}
