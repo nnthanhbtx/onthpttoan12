@@ -19,6 +19,16 @@ import { QUESTIONS_DE17 } from './data/questionsDe17';
 import { QUESTIONS_DE18 } from './data/questionsDe18';
 import { QUESTIONS_DE19 } from './data/questionsDe19';
 import { QUESTIONS_DE20 } from './data/questionsDe20';
+import { QUESTIONS_DE21 } from './data/questionsDe21';
+import { QUESTIONS_DE22 } from './data/questionsDe22';
+import { QUESTIONS_DE23 } from './data/questionsDe23';
+import { QUESTIONS_DE24 } from './data/questionsDe24';
+import { QUESTIONS_DE25 } from './data/questionsDe25';
+import { QUESTIONS_DE26 } from './data/questionsDe26';
+import { QUESTIONS_DE27 } from './data/questionsDe27';
+import { QUESTIONS_DE28 } from './data/questionsDe28';
+import { QUESTIONS_DE29 } from './data/questionsDe29';
+import { QUESTIONS_DE30 } from './data/questionsDe30';
 import { UserAnswers, TestResult, Question, ExamRecord, ViolationLog, LeaderboardEntry, StudentRecord } from './types';
 import { Header } from './components/Header';
 import { LeftPanel } from './components/LeftPanel';
@@ -172,7 +182,7 @@ export function isPartIIIAnswerCorrect(userVal?: string, correctVal?: string): b
   if (c === '2.24' && (u === 'sqrt(5)' || u === '2.236' || u === '2.2')) {
     return true;
   }
-  if (c === '0.82' && (u === '3sqrt(30)/20' || u === '0.822' || u === '0.8' || u === 'sqrt(6)/3' || u === '0.816')) {
+  if (c === '0.82' && (u === '3sqrt(30)/20' || u === '0.822' || u === '0.8' || u === 'sqrt(6)/3' || u === '√6/3' || u === '0.816' || u === '0.8165')) {
     return true;
   }
   if (c === '10.6' && (u === '15sqrt(2)/2' || u === '10.61')) {
@@ -277,6 +287,130 @@ export function isPartIIIAnswerCorrect(userVal?: string, correctVal?: string): b
   if (c === '28.3' && (u === '28.28' || u === '28.284' || u === '20sqrt(2)')) {
     return true;
   }
+  // Equivalent / rounded variants for Đề 21 Part III answers
+  if (
+    c === '2304' &&
+    (u === '2304.1' ||
+      u === '2304.05' ||
+      u === '700(2sqrt(7)-2)' ||
+      u === '1400sqrt(7)-1400' ||
+      u === '1400(sqrt(7)-1)')
+  ) {
+    return true;
+  }
+  if (c === '12.1' && (u === '12.10' || u === '1307/108')) {
+    return true;
+  }
+  if (c === '4/33' && (u === '8/66' || u === '0.12' || u === '0.121')) {
+    return true;
+  }
+  // Equivalent / rounded variants for Đề 22 Part III answers
+  if (c === '31.6' && (u === '31.56' || u === '31.559')) {
+    return true;
+  }
+  if (
+    c === '91.11!' &&
+    (u === '91*11!' ||
+      u === '91x11!' ||
+      u === '91×11!' ||
+      u === '14!/24' ||
+      u === '3632428800')
+  ) {
+    return true;
+  }
+  if (c === '24/31' && (u === '0.77' || u === '0.774')) {
+    return true;
+  }
+  // Equivalent / rounded variants for Đề 23 Part III answers
+  if (c === '5.23' && (u === '5.226' || u === '5.2263' || u === '2sqrt(4+2sqrt(2))')) {
+    return true;
+  }
+  // Equivalent / rounded variants for Đề 24 Part III answers
+  if (c === '14.9' && (u === '14.9°' || u === '14.93' || u === '14.926')) {
+    return true;
+  }
+  if (c === '1.5' && u === '3/2') {
+    return true;
+  }
+  if (c === '0.2' && (u === '1/5' || u === '12/60' || u === '0.20')) {
+    return true;
+  }
+  if (
+    c === '6√3' &&
+    (u === '6sqrt(3)' || u === '6*sqrt(3)' || u === 'sqrt(108)' || u === '10.39' || u === '10.4')
+  ) {
+    return true;
+  }
+  if (
+    c === '[√6/2;√2]' &&
+    (u === '[sqrt(6)/2;sqrt(2)]' ||
+      u === '√6/2;√2' ||
+      u === 'sqrt(6)/2;sqrt(2)' ||
+      u === '[√6/2.√2]' ||
+      u === '[sqrt(6)/2.sqrt(2)]' ||
+      u === '[1.22;1.41]' ||
+      u === '[1.225;1.414]')
+  ) {
+    return true;
+  }
+  // Equivalent / rounded variants for Đề 25 Part III answers
+  if (
+    c === '(4-√7)/3' &&
+    (u === '(4-sqrt(7))/3' || u === '4-√7/3' || u === '0.45' || u === '0.451' || u === '0.4514')
+  ) {
+    return true;
+  }
+  if (
+    c === '10√15' &&
+    (u === '10sqrt(15)' || u === '10*sqrt(15)' || u === 'sqrt(1500)' || u === '38.7' || u === '38.73')
+  ) {
+    return true;
+  }
+  if (
+    c === '[-√(6e)/(2e);0)' &&
+    (u === '[-sqrt(6e)/(2e);0)' ||
+      u === '[-√6e/(2e);0)' ||
+      u === '[-sqrt(3/(2e));0)' ||
+      u === '[-√(3/(2e));0)' ||
+      u === '[-√(6e)/(2e).0)' ||
+      u === '[-sqrt(6e)/(2e).0)' ||
+      u === '[-0.74;0)' ||
+      u === '[-0.743;0)')
+  ) {
+    return true;
+  }
+  // Equivalent / rounded variants for Đề 26 Part III answers
+  if (c === '16.5' && (u === '33/2' || u === '16.50')) {
+    return true;
+  }
+  if (c === '1.72' && (u === 'e-1' || u === '1.718' || u === '1.7183' || u === '1.7')) {
+    return true;
+  }
+  // Equivalent / rounded variants for Đề 27 Part III answers
+  if (c === '0.19' && (u === '0.189' || u === '0.1886')) {
+    return true;
+  }
+  // Equivalent / rounded variants for Đề 28 Part III answers
+  if (c === '0.33' && (u === 'sqrt(21)/14' || u === '√21/14' || u === '0.327' || u === '0.3273')) {
+    return true;
+  }
+  if (c === '0.51' && (u === '97/190' || u === '0.511' || u === '0.5105')) {
+    return true;
+  }
+  // Equivalent / rounded variants for Đề 29 Part III answers
+  if (c === '2.89' && (u === '5sqrt(3)/3' || u === '5√3/3' || u === '2.887' || u === '2.8868')) {
+    return true;
+  }
+  if (c === '0.24' && (u === '1231/5133' || u === '0.2398' || u === '0.240')) {
+    return true;
+  }
+  if (c === '1.87' && (u === '1.872' || u === '1.8722')) {
+    return true;
+  }
+  // Equivalent / rounded variants for Đề 30 Part III answers
+  if (c === '1.89' && (u === '4sqrt(2)/3' || u === '4√2/3' || u === '1.886' || u === '1.8856')) {
+    return true;
+  }
   const uNum = Number(u);
   const cNum = Number(c);
   if (!Number.isNaN(uNum) && !Number.isNaN(cNum) && Math.abs(uNum - cNum) < 1e-6) {
@@ -286,7 +420,7 @@ export function isPartIIIAnswerCorrect(userVal?: string, correctVal?: string): b
 }
 
 const STORAGE_VERSION_KEY = 'thpt2027_storage_version';
-const CURRENT_STORAGE_VERSION = 'de01_to_de20_2027_v26';
+const CURRENT_STORAGE_VERSION = 'de01_to_de30_2027_v36';
 
 function ensureCleanExamStorage() {
   try {
@@ -381,6 +515,36 @@ export default function App() {
             }
             if (sanitized.id === 20) {
               return { ...sanitized, title: 'Đề 20' };
+            }
+            if (sanitized.id === 21) {
+              return { ...sanitized, title: 'Đề 21' };
+            }
+            if (sanitized.id === 22) {
+              return { ...sanitized, title: 'Đề 22' };
+            }
+            if (sanitized.id === 23) {
+              return { ...sanitized, title: 'Đề 23' };
+            }
+            if (sanitized.id === 24) {
+              return { ...sanitized, title: 'Đề 24' };
+            }
+            if (sanitized.id === 25) {
+              return { ...sanitized, title: 'Đề 25' };
+            }
+            if (sanitized.id === 26) {
+              return { ...sanitized, title: 'Đề 26' };
+            }
+            if (sanitized.id === 27) {
+              return { ...sanitized, title: 'Đề 27' };
+            }
+            if (sanitized.id === 28) {
+              return { ...sanitized, title: 'Đề 28' };
+            }
+            if (sanitized.id === 29) {
+              return { ...sanitized, title: 'Đề 29' };
+            }
+            if (sanitized.id === 30) {
+              return { ...sanitized, title: 'Đề 30' };
             }
             return sanitized;
           });
@@ -506,6 +670,66 @@ export default function App() {
         id: 20,
         title: 'Đề 20',
         questions: QUESTIONS_DE20.map(sanitizeQuestion),
+        timestamp: Date.now() - 2000,
+      },
+      {
+        id: 21,
+        title: 'Đề 21',
+        questions: QUESTIONS_DE21.map(sanitizeQuestion),
+        timestamp: Date.now() - 2000,
+      },
+      {
+        id: 22,
+        title: 'Đề 22',
+        questions: QUESTIONS_DE22.map(sanitizeQuestion),
+        timestamp: Date.now() - 2000,
+      },
+      {
+        id: 23,
+        title: 'Đề 23',
+        questions: QUESTIONS_DE23.map(sanitizeQuestion),
+        timestamp: Date.now() - 2000,
+      },
+      {
+        id: 24,
+        title: 'Đề 24',
+        questions: QUESTIONS_DE24.map(sanitizeQuestion),
+        timestamp: Date.now() - 2000,
+      },
+      {
+        id: 25,
+        title: 'Đề 25',
+        questions: QUESTIONS_DE25.map(sanitizeQuestion),
+        timestamp: Date.now() - 2000,
+      },
+      {
+        id: 26,
+        title: 'Đề 26',
+        questions: QUESTIONS_DE26.map(sanitizeQuestion),
+        timestamp: Date.now() - 2000,
+      },
+      {
+        id: 27,
+        title: 'Đề 27',
+        questions: QUESTIONS_DE27.map(sanitizeQuestion),
+        timestamp: Date.now() - 2000,
+      },
+      {
+        id: 28,
+        title: 'Đề 28',
+        questions: QUESTIONS_DE28.map(sanitizeQuestion),
+        timestamp: Date.now() - 2000,
+      },
+      {
+        id: 29,
+        title: 'Đề 29',
+        questions: QUESTIONS_DE29.map(sanitizeQuestion),
+        timestamp: Date.now() - 2000,
+      },
+      {
+        id: 30,
+        title: 'Đề 30',
+        questions: QUESTIONS_DE30.map(sanitizeQuestion),
         timestamp: Date.now(),
       },
     ];
@@ -517,7 +741,7 @@ export default function App() {
       const parsed = saved ? Number(saved) : NaN;
       if (!Number.isNaN(parsed) && parsed > 0) return parsed;
     } catch (e) {}
-    return 20;
+    return 30;
   });
 
   const [currentExamCode, setCurrentExamCode] = useState<ExamCode27xx>(() => {
@@ -527,7 +751,7 @@ export default function App() {
         return saved;
       }
     } catch (e) {}
-    return getNextLocalExamCode(20);
+    return getNextLocalExamCode(30);
   });
 
   const [questions, setQuestions] = useState<Question[]>(() => {
@@ -544,7 +768,7 @@ export default function App() {
         }
       }
 
-      const savedId = Number(localStorage.getItem('thpt2027_current_exam_id')) || 20;
+      const savedId = Number(localStorage.getItem('thpt2027_current_exam_id')) || 30;
       const savedCode =
         (localStorage.getItem('thpt2027_current_exam_code') as ExamCode27xx | null) ||
         '2701';
@@ -569,9 +793,9 @@ export default function App() {
       }
     } catch (e) {}
     return buildShuffledExamVariant(
-      20,
-      'Đề 20',
-      QUESTIONS_DE20.map(sanitizeQuestion),
+      30,
+      'Đề 30',
+      QUESTIONS_DE30.map(sanitizeQuestion),
       '2701'
     ).questions;
   });

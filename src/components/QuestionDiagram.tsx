@@ -235,6 +235,125 @@ import {
   DiagramDe20GridP3Q5,
   DiagramDe20CirclesP3Q6,
 } from './DiagramDe20';
+import {
+  DiagramDe21BBTP1Q5,
+  DiagramDe21GraphP1Q6,
+  DiagramDe21GraphP1Q7,
+  DiagramDe21TableP1Q11,
+  DiagramDe21TableP2Q1,
+  DiagramDe21BillboardP2Q2,
+  DiagramDe21GraphP2Q4,
+  DiagramDe21TableP3Q1,
+  DiagramDe21RiverP3Q2,
+  DiagramDe21PrismP3Q3,
+  DiagramDe21ShelfP3Q5,
+  DiagramDe21BridgeP3Q6,
+} from './DiagramDe21';
+import {
+  DiagramDe22TableP1Q6,
+  DiagramDe22TableP2Q2,
+  DiagramDe22HemisphereP2Q3,
+  DiagramDe22TetrahedronP3Q1,
+  DiagramDe22RollercoasterP3Q4,
+  DiagramDe22DualPolyP3Q5,
+  DiagramDe22MarkovP3Q6,
+} from './DiagramDe22';
+import {
+  DiagramDe23GraphP1Q2,
+  DiagramDe23BoxP1Q3,
+  DiagramDe23TableP1Q7,
+  DiagramDe23BoxCutP1Q12,
+  DiagramDe23TableP2Q2,
+  DiagramDe23TetraBoxP2Q4,
+  DiagramDe23RectPlaneP3Q3,
+  DiagramDe23GridPathsP3Q4,
+  DiagramDe23HyperbolaP3Q5,
+  DiagramDe23HatsP3Q6,
+} from './DiagramDe23';
+import {
+  DiagramDe24GraphP1Q3,
+  DiagramDe24GraphP1Q5,
+  DiagramDe24TableP1Q8,
+  DiagramDe24PyramidP2Q2,
+  DiagramDe24TableP2Q4,
+  DiagramDe24PyramidP3Q4,
+} from './DiagramDe24';
+import {
+  DiagramDe25GraphP1Q1,
+  DiagramDe25BBTP1Q2,
+  DiagramDe25TableP1Q3,
+  DiagramDe25GraphP1Q4,
+  DiagramDe25BoxP1Q7,
+  DiagramDe25GraphP1Q9,
+  DiagramDe25GraphP2Q1,
+  DiagramDe25PyramidP2Q2,
+  DiagramDe25TableP2Q3,
+  DiagramDe25SectorP2Q4,
+  DiagramDe25SquareP3Q1,
+  DiagramDe25TowerP3Q2,
+  DiagramDe25BoatCarP3Q3,
+  DiagramDe25PolygonP3Q5,
+  DiagramDe25CurvesP3Q6,
+} from './DiagramDe25';
+import {
+  DiagramDe26TableP1Q2,
+  DiagramDe26VennP1Q3,
+  DiagramDe26VelocityP2Q2,
+  DiagramDe26PyramidP2Q3,
+  DiagramDe26TableP2Q4,
+  DiagramDe26SolidP3Q1,
+  DiagramDe26PyramidP3Q3,
+  DiagramDe26TrayP3Q4,
+  DiagramDe26CurvesP3Q6,
+} from './DiagramDe26';
+import {
+  DiagramDe27TableP1Q1,
+  DiagramDe27GraphP1Q6,
+  DiagramDe27EllipseP1Q12,
+  DiagramDe27TableP2Q1,
+  DiagramDe27BipyramidP2Q2,
+  DiagramDe27GraphP2Q3,
+  DiagramDe27ParallelepipedP3Q1,
+  DiagramDe27TetraLiquidP3Q2,
+  DiagramDe27ParkP3Q3,
+  DiagramDe27KeypadP3Q4,
+} from './DiagramDe27';
+import {
+  DiagramDe28GraphP1Q1,
+  DiagramDe28BBTP1Q6,
+  DiagramDe28GraphP1Q7,
+  DiagramDe28BBTP1Q8,
+  DiagramDe28TableP1Q10,
+  DiagramDe28OxyzP2Q3,
+  DiagramDe28TableP2Q4,
+  DiagramDe28CurveP3Q5,
+  DiagramDe28SnakeP3Q6,
+} from './DiagramDe28';
+import {
+  DiagramDe29BoxP1Q1,
+  DiagramDe29GraphP1Q3,
+  DiagramDe29GraphP1Q4,
+  DiagramDe29BBTP1Q6,
+  DiagramDe29TableP1Q8,
+  DiagramDe29HandP1Q11,
+  DiagramDe29CubeP2Q1,
+  DiagramDe29TableP2Q3,
+  DiagramDe29CurvesP2Q4,
+  DiagramDe29CubeP3Q2,
+} from './DiagramDe29';
+import {
+  DiagramDe30TableP1Q1,
+  DiagramDe30GraphP1Q2,
+  DiagramDe30ConeP1Q7,
+  DiagramDe30BBTP1Q9,
+  DiagramDe30HuyenDoP1Q12,
+  DiagramDe30SolidP2Q2,
+  DiagramDe30SpheresP2Q3,
+  DiagramDe30CircleP3Q3,
+  DiagramDe30CubeP3Q4,
+  DiagramDe30SpiderP3Q5,
+  DiagramDe30GridP3Q6,
+} from './DiagramDe30';
 
 interface QuestionDiagramProps {
   type?: string;
@@ -715,6 +834,204 @@ export const QuestionDiagram: React.FC<QuestionDiagramProps> = ({ type, imageUrl
         return <DiagramDe20GridP3Q5 />;
       case 'DE20_CIRCLES_P3_Q6':
         return <DiagramDe20CirclesP3Q6 />;
+      case 'DE21_BBT_P1_Q5':
+        return <DiagramDe21BBTP1Q5 />;
+      case 'DE21_GRAPH_P1_Q6':
+        return <DiagramDe21GraphP1Q6 />;
+      case 'DE21_GRAPH_P1_Q7':
+        return <DiagramDe21GraphP1Q7 />;
+      case 'DE21_TABLE_P1_Q11':
+        return <DiagramDe21TableP1Q11 />;
+      case 'DE21_TABLE_P2_Q1':
+        return <DiagramDe21TableP2Q1 />;
+      case 'DE21_BILLBOARD_P2_Q2':
+        return <DiagramDe21BillboardP2Q2 />;
+      case 'DE21_GRAPH_P2_Q4':
+        return <DiagramDe21GraphP2Q4 />;
+      case 'DE21_TABLE_P3_Q1':
+        return <DiagramDe21TableP3Q1 />;
+      case 'DE21_RIVER_P3_Q2':
+        return <DiagramDe21RiverP3Q2 />;
+      case 'DE21_PRISM_P3_Q3':
+        return <DiagramDe21PrismP3Q3 />;
+      case 'DE21_SHELF_P3_Q5':
+        return <DiagramDe21ShelfP3Q5 />;
+      case 'DE21_BRIDGE_P3_Q6':
+        return <DiagramDe21BridgeP3Q6 />;
+      case 'DE22_TABLE_P1_Q6':
+        return <DiagramDe22TableP1Q6 />;
+      case 'DE22_TABLE_P2_Q2':
+        return <DiagramDe22TableP2Q2 />;
+      case 'DE22_HEMISPHERE_P2_Q3':
+        return <DiagramDe22HemisphereP2Q3 />;
+      case 'DE22_TETRAHEDRON_P3_Q1':
+        return <DiagramDe22TetrahedronP3Q1 />;
+      case 'DE22_ROLLERCOASTER_P3_Q4':
+        return <DiagramDe22RollercoasterP3Q4 />;
+      case 'DE22_DUAL_POLY_P3_Q5':
+        return <DiagramDe22DualPolyP3Q5 />;
+      case 'DE22_MARKOV_P3_Q6':
+        return <DiagramDe22MarkovP3Q6 />;
+      case 'DE23_GRAPH_P1_Q2':
+        return <DiagramDe23GraphP1Q2 />;
+      case 'DE23_BOX_P1_Q3':
+        return <DiagramDe23BoxP1Q3 />;
+      case 'DE23_TABLE_P1_Q7':
+        return <DiagramDe23TableP1Q7 />;
+      case 'DE23_BOX_CUT_P1_Q12':
+        return <DiagramDe23BoxCutP1Q12 />;
+      case 'DE23_TABLE_P2_Q2':
+        return <DiagramDe23TableP2Q2 />;
+      case 'DE23_TETRA_BOX_P2_Q4':
+        return <DiagramDe23TetraBoxP2Q4 />;
+      case 'DE23_RECT_PLANE_P3_Q3':
+        return <DiagramDe23RectPlaneP3Q3 />;
+      case 'DE23_GRID_PATHS_P3_Q4':
+        return <DiagramDe23GridPathsP3Q4 />;
+      case 'DE23_HYPERBOLA_P3_Q5':
+        return <DiagramDe23HyperbolaP3Q5 />;
+      case 'DE23_HATS_P3_Q6':
+        return <DiagramDe23HatsP3Q6 />;
+      case 'DE24_GRAPH_P1_Q3':
+        return <DiagramDe24GraphP1Q3 />;
+      case 'DE24_GRAPH_P1_Q5':
+        return <DiagramDe24GraphP1Q5 />;
+      case 'DE24_TABLE_P1_Q8':
+        return <DiagramDe24TableP1Q8 />;
+      case 'DE24_PYRAMID_P2_Q2':
+        return <DiagramDe24PyramidP2Q2 />;
+      case 'DE24_TABLE_P2_Q4':
+        return <DiagramDe24TableP2Q4 />;
+      case 'DE24_PYRAMID_P3_Q4':
+        return <DiagramDe24PyramidP3Q4 />;
+      case 'DE25_GRAPH_P1_Q1':
+        return <DiagramDe25GraphP1Q1 />;
+      case 'DE25_BBT_P1_Q2':
+        return <DiagramDe25BBTP1Q2 />;
+      case 'DE25_TABLE_P1_Q3':
+        return <DiagramDe25TableP1Q3 />;
+      case 'DE25_GRAPH_P1_Q4':
+        return <DiagramDe25GraphP1Q4 />;
+      case 'DE25_BOX_P1_Q7':
+        return <DiagramDe25BoxP1Q7 />;
+      case 'DE25_GRAPH_P1_Q9':
+        return <DiagramDe25GraphP1Q9 />;
+      case 'DE25_GRAPH_P2_Q1':
+        return <DiagramDe25GraphP2Q1 />;
+      case 'DE25_PYRAMID_P2_Q2':
+        return <DiagramDe25PyramidP2Q2 />;
+      case 'DE25_TABLE_P2_Q3':
+        return <DiagramDe25TableP2Q3 />;
+      case 'DE25_SECTOR_P2_Q4':
+        return <DiagramDe25SectorP2Q4 />;
+      case 'DE25_SQUARE_P3_Q1':
+        return <DiagramDe25SquareP3Q1 />;
+      case 'DE25_TOWER_P3_Q2':
+        return <DiagramDe25TowerP3Q2 />;
+      case 'DE25_BOAT_CAR_P3_Q3':
+        return <DiagramDe25BoatCarP3Q3 />;
+      case 'DE25_POLYGON_P3_Q5':
+        return <DiagramDe25PolygonP3Q5 />;
+      case 'DE25_CURVES_P3_Q6':
+        return <DiagramDe25CurvesP3Q6 />;
+      case 'DE26_TABLE_P1_Q2':
+        return <DiagramDe26TableP1Q2 />;
+      case 'DE26_VENN_P1_Q3':
+        return <DiagramDe26VennP1Q3 />;
+      case 'DE26_VELOCITY_P2_Q2':
+        return <DiagramDe26VelocityP2Q2 />;
+      case 'DE26_PYRAMID_P2_Q3':
+        return <DiagramDe26PyramidP2Q3 />;
+      case 'DE26_TABLE_P2_Q4':
+        return <DiagramDe26TableP2Q4 />;
+      case 'DE26_SOLID_P3_Q1':
+        return <DiagramDe26SolidP3Q1 />;
+      case 'DE26_PYRAMID_P3_Q3':
+        return <DiagramDe26PyramidP3Q3 />;
+      case 'DE26_TRAY_P3_Q4':
+        return <DiagramDe26TrayP3Q4 />;
+      case 'DE26_CURVES_P3_Q6':
+        return <DiagramDe26CurvesP3Q6 />;
+      case 'DE27_TABLE_P1_Q1':
+        return <DiagramDe27TableP1Q1 />;
+      case 'DE27_GRAPH_P1_Q6':
+        return <DiagramDe27GraphP1Q6 />;
+      case 'DE27_ELLIPSE_P1_Q12':
+        return <DiagramDe27EllipseP1Q12 />;
+      case 'DE27_TABLE_P2_Q1':
+        return <DiagramDe27TableP2Q1 />;
+      case 'DE27_BIPYRAMID_P2_Q2':
+        return <DiagramDe27BipyramidP2Q2 />;
+      case 'DE27_GRAPH_P2_Q3':
+        return <DiagramDe27GraphP2Q3 />;
+      case 'DE27_PARALLELEPIPED_P3_Q1':
+        return <DiagramDe27ParallelepipedP3Q1 />;
+      case 'DE27_TETRA_LIQUID_P3_Q2':
+        return <DiagramDe27TetraLiquidP3Q2 />;
+      case 'DE27_PARK_P3_Q3':
+        return <DiagramDe27ParkP3Q3 />;
+      case 'DE27_KEYPAD_P3_Q4':
+        return <DiagramDe27KeypadP3Q4 />;
+      case 'DE28_GRAPH_P1_Q1':
+        return <DiagramDe28GraphP1Q1 />;
+      case 'DE28_BBT_P1_Q6':
+        return <DiagramDe28BBTP1Q6 />;
+      case 'DE28_GRAPH_P1_Q7':
+        return <DiagramDe28GraphP1Q7 />;
+      case 'DE28_BBT_P1_Q8':
+        return <DiagramDe28BBTP1Q8 />;
+      case 'DE28_TABLE_P1_Q10':
+        return <DiagramDe28TableP1Q10 />;
+      case 'DE28_OXYZ_P2_Q3':
+        return <DiagramDe28OxyzP2Q3 />;
+      case 'DE28_TABLE_P2_Q4':
+        return <DiagramDe28TableP2Q4 />;
+      case 'DE28_CURVE_P3_Q5':
+        return <DiagramDe28CurveP3Q5 />;
+      case 'DE28_SNAKE_P3_Q6':
+        return <DiagramDe28SnakeP3Q6 />;
+      case 'DE29_BOX_P1_Q1':
+        return <DiagramDe29BoxP1Q1 />;
+      case 'DE29_GRAPH_P1_Q3':
+        return <DiagramDe29GraphP1Q3 />;
+      case 'DE29_GRAPH_P1_Q4':
+        return <DiagramDe29GraphP1Q4 />;
+      case 'DE29_BBT_P1_Q6':
+        return <DiagramDe29BBTP1Q6 />;
+      case 'DE29_TABLE_P1_Q8':
+        return <DiagramDe29TableP1Q8 />;
+      case 'DE29_HAND_P1_Q11':
+        return <DiagramDe29HandP1Q11 />;
+      case 'DE29_CUBE_P2_Q1':
+        return <DiagramDe29CubeP2Q1 />;
+      case 'DE29_TABLE_P2_Q3':
+        return <DiagramDe29TableP2Q3 />;
+      case 'DE29_CURVES_P2_Q4':
+        return <DiagramDe29CurvesP2Q4 />;
+      case 'DE29_CUBE_P3_Q2':
+        return <DiagramDe29CubeP3Q2 />;
+      case 'DE30_TABLE_P1_Q1':
+        return <DiagramDe30TableP1Q1 />;
+      case 'DE30_GRAPH_P1_Q2':
+        return <DiagramDe30GraphP1Q2 />;
+      case 'DE30_CONE_P1_Q7':
+        return <DiagramDe30ConeP1Q7 />;
+      case 'DE30_BBT_P1_Q9':
+        return <DiagramDe30BBTP1Q9 />;
+      case 'DE30_HUYENDO_P1_Q12':
+        return <DiagramDe30HuyenDoP1Q12 />;
+      case 'DE30_SOLID_P2_Q2':
+        return <DiagramDe30SolidP2Q2 />;
+      case 'DE30_SPHERES_P2_Q3':
+        return <DiagramDe30SpheresP2Q3 />;
+      case 'DE30_CIRCLE_P3_Q3':
+        return <DiagramDe30CircleP3Q3 />;
+      case 'DE30_CUBE_P3_Q4':
+        return <DiagramDe30CubeP3Q4 />;
+      case 'DE30_SPIDER_P3_Q5':
+        return <DiagramDe30SpiderP3Q5 />;
+      case 'DE30_GRID_P3_Q6':
+        return <DiagramDe30GridP3Q6 />;
       case 'PRISM':
       case 'HINH_LANG_TRU':
       case 'LANG_TRU':
