@@ -198,6 +198,43 @@ import {
   DiagramDe17ColorCubesP3Q5,
   DiagramDe17ConeCylindersP3Q6,
 } from './DiagramDe17';
+import {
+  DiagramDe18GraphP1Q4,
+  DiagramDe18GraphP1Q5,
+  DiagramDe18TableP1Q6,
+  DiagramDe18BBTP1Q8,
+  DiagramDe18TableP1Q9,
+  DiagramDe18FrustumP2Q2,
+  DiagramDe18RollercoasterP2Q3,
+  DiagramDe18TableP2Q4,
+  DiagramDe18ParallelogramP3Q3,
+  DiagramDe18SphereConesP3Q4,
+  DiagramDe18QuadFoldP3Q5,
+  DiagramDe18MailboxP3Q6,
+} from './DiagramDe18';
+import {
+  DiagramDe19TableP1Q6,
+  DiagramDe19BoxP1Q7,
+  DiagramDe19ParabolaP1Q11,
+  DiagramDe19TableP2Q3,
+  DiagramDe19PrismP2Q4,
+  DiagramDe19MotionP3Q2,
+  DiagramDe19OilCanP3Q4,
+  DiagramDe19PolygonsP3Q5,
+  DiagramDe19TriangleP3Q6,
+} from './DiagramDe19';
+import {
+  DiagramDe20GraphP1Q3,
+  DiagramDe20TableP1Q7,
+  DiagramDe20GraphP1Q8,
+  DiagramDe20GraphP2Q1,
+  DiagramDe20PyramidP2Q3,
+  DiagramDe20TableP2Q4,
+  DiagramDe20ContainerP3Q3,
+  DiagramDe20CanalP3Q4,
+  DiagramDe20GridP3Q5,
+  DiagramDe20CirclesP3Q6,
+} from './DiagramDe20';
 
 interface QuestionDiagramProps {
   type?: string;
@@ -616,6 +653,68 @@ export const QuestionDiagram: React.FC<QuestionDiagramProps> = ({ type, imageUrl
         return <DiagramDe17ColorCubesP3Q5 />;
       case 'DE17_CONE_CYLINDERS_P3_Q6':
         return <DiagramDe17ConeCylindersP3Q6 />;
+      case 'DE18_GRAPH_P1_Q4':
+        return <DiagramDe18GraphP1Q4 />;
+      case 'DE18_GRAPH_P1_Q5':
+        return <DiagramDe18GraphP1Q5 />;
+      case 'DE18_TABLE_P1_Q6':
+        return <DiagramDe18TableP1Q6 />;
+      case 'DE18_BBT_P1_Q8':
+        return <DiagramDe18BBTP1Q8 />;
+      case 'DE18_TABLE_P1_Q9':
+        return <DiagramDe18TableP1Q9 />;
+      case 'DE18_FRUSTUM_P2_Q2':
+        return <DiagramDe18FrustumP2Q2 />;
+      case 'DE18_ROLLERCOASTER_P2_Q3':
+        return <DiagramDe18RollercoasterP2Q3 />;
+      case 'DE18_TABLE_P2_Q4':
+        return <DiagramDe18TableP2Q4 />;
+      case 'DE18_PARALLELOGRAM_P3_Q3':
+        return <DiagramDe18ParallelogramP3Q3 />;
+      case 'DE18_SPHERE_CONES_P3_Q4':
+        return <DiagramDe18SphereConesP3Q4 />;
+      case 'DE18_QUAD_FOLD_P3_Q5':
+        return <DiagramDe18QuadFoldP3Q5 />;
+      case 'DE18_MAILBOX_P3_Q6':
+        return <DiagramDe18MailboxP3Q6 />;
+      case 'DE19_TABLE_P1_Q6':
+        return <DiagramDe19TableP1Q6 />;
+      case 'DE19_BOX_P1_Q7':
+        return <DiagramDe19BoxP1Q7 />;
+      case 'DE19_PARABOLA_P1_Q11':
+        return <DiagramDe19ParabolaP1Q11 />;
+      case 'DE19_TABLE_P2_Q3':
+        return <DiagramDe19TableP2Q3 />;
+      case 'DE19_PRISM_P2_Q4':
+        return <DiagramDe19PrismP2Q4 />;
+      case 'DE19_MOTION_P3_Q2':
+        return <DiagramDe19MotionP3Q2 />;
+      case 'DE19_OIL_CAN_P3_Q4':
+        return <DiagramDe19OilCanP3Q4 />;
+      case 'DE19_POLYGONS_P3_Q5':
+        return <DiagramDe19PolygonsP3Q5 />;
+      case 'DE19_TRIANGLE_P3_Q6':
+        return <DiagramDe19TriangleP3Q6 />;
+      case 'DE20_GRAPH_P1_Q3':
+        return <DiagramDe20GraphP1Q3 />;
+      case 'DE20_TABLE_P1_Q7':
+        return <DiagramDe20TableP1Q7 />;
+      case 'DE20_GRAPH_P1_Q8':
+        return <DiagramDe20GraphP1Q8 />;
+      case 'DE20_GRAPH_P2_Q1':
+        return <DiagramDe20GraphP2Q1 />;
+      case 'DE20_PYRAMID_P2_Q3':
+        return <DiagramDe20PyramidP2Q3 />;
+      case 'DE20_TABLE_P2_Q4':
+        return <DiagramDe20TableP2Q4 />;
+      case 'DE20_CONTAINER_P3_Q3':
+        return <DiagramDe20ContainerP3Q3 />;
+      case 'DE20_CANAL_P3_Q4':
+        return <DiagramDe20CanalP3Q4 />;
+      case 'DE20_GRID_P3_Q5':
+        return <DiagramDe20GridP3Q5 />;
+      case 'DE20_CIRCLES_P3_Q6':
+        return <DiagramDe20CirclesP3Q6 />;
       case 'PRISM':
       case 'HINH_LANG_TRU':
       case 'LANG_TRU':

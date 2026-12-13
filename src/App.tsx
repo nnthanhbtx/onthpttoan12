@@ -16,6 +16,9 @@ import { QUESTIONS_DE14 } from './data/questionsDe14';
 import { QUESTIONS_DE15 } from './data/questionsDe15';
 import { QUESTIONS_DE16 } from './data/questionsDe16';
 import { QUESTIONS_DE17 } from './data/questionsDe17';
+import { QUESTIONS_DE18 } from './data/questionsDe18';
+import { QUESTIONS_DE19 } from './data/questionsDe19';
+import { QUESTIONS_DE20 } from './data/questionsDe20';
 import { UserAnswers, TestResult, Question, ExamRecord, ViolationLog, LeaderboardEntry, StudentRecord } from './types';
 import { Header } from './components/Header';
 import { LeftPanel } from './components/LeftPanel';
@@ -148,7 +151,7 @@ export function isPartIIIAnswerCorrect(userVal?: string, correctVal?: string): b
   if (c === '63' && (u === '62' || u === '60')) {
     return true;
   }
-  if (c === '0.87' && (u === '5sqrt(6)/14' || u === '0.875' || u === '0.88')) {
+  if (c === '0.87' && (u === '5sqrt(6)/14' || u === '0.875' || u === '0.88' || u === 'sqrt(3)/2' || u === '0.866')) {
     return true;
   }
   if (c === '0.6' && (u === '3/5' || u === '0.60')) {
@@ -241,6 +244,39 @@ export function isPartIIIAnswerCorrect(userVal?: string, correctVal?: string): b
   if (c === '1.28' && (u === '1.283' || u === '1.3' || u === '216pi/529')) {
     return true;
   }
+  // Equivalent / rounded variants for Đề 18 Part III answers
+  if (c === '13.6' && (u === '13.56' || u === '13.565' || u === '2sqrt(46)' || u === 'sqrt(184)')) {
+    return true;
+  }
+  if (c === '5.77' && (u === '5.8' || u === '5.774' || u === '10/sqrt(3)' || u === '10sqrt(3)/3')) {
+    return true;
+  }
+  if (c === '0.41' && (u === '0.408' || u === 'sqrt(6)/6' || u === '1/sqrt(6)' || u === '0.4')) {
+    return true;
+  }
+  if (c === '1/72' && (u === '0.01' || u === '0.014' || u === '0.0139')) {
+    return true;
+  }
+  // Equivalent / rounded variants for Đề 19 Part III answers
+  if (c === '0.25' && (u === '1/4')) {
+    return true;
+  }
+  if (c === '0.89' && (u === '2sqrt(5)/5' || u === '2/sqrt(5)' || u === '0.894' || u === '0.9')) {
+    return true;
+  }
+  if (c === '[27/4;64/3]' && (u === '[6.75;21.33]' || u === '[6.75;64/3]' || u === '27/4;64/3' || u === '[27/4.64/3]')) {
+    return true;
+  }
+  if (c === '14.2' && (u === '14.20' || u === '14.198')) {
+    return true;
+  }
+  // Equivalent / rounded variants for Đề 20 Part III answers
+  if (c === '0.16' && (u === '0.161' || u === 'sqrt(15)/24')) {
+    return true;
+  }
+  if (c === '28.3' && (u === '28.28' || u === '28.284' || u === '20sqrt(2)')) {
+    return true;
+  }
   const uNum = Number(u);
   const cNum = Number(c);
   if (!Number.isNaN(uNum) && !Number.isNaN(cNum) && Math.abs(uNum - cNum) < 1e-6) {
@@ -250,7 +286,7 @@ export function isPartIIIAnswerCorrect(userVal?: string, correctVal?: string): b
 }
 
 const STORAGE_VERSION_KEY = 'thpt2027_storage_version';
-const CURRENT_STORAGE_VERSION = 'de01_to_de17_2027_v23';
+const CURRENT_STORAGE_VERSION = 'de01_to_de20_2027_v26';
 
 function ensureCleanExamStorage() {
   try {
@@ -336,6 +372,15 @@ export default function App() {
             }
             if (sanitized.id === 17) {
               return { ...sanitized, title: 'Đề 17' };
+            }
+            if (sanitized.id === 18) {
+              return { ...sanitized, title: 'Đề 18' };
+            }
+            if (sanitized.id === 19) {
+              return { ...sanitized, title: 'Đề 19' };
+            }
+            if (sanitized.id === 20) {
+              return { ...sanitized, title: 'Đề 20' };
             }
             return sanitized;
           });
@@ -443,6 +488,24 @@ export default function App() {
         id: 17,
         title: 'Đề 17',
         questions: QUESTIONS_DE17.map(sanitizeQuestion),
+        timestamp: Date.now() - 5000,
+      },
+      {
+        id: 18,
+        title: 'Đề 18',
+        questions: QUESTIONS_DE18.map(sanitizeQuestion),
+        timestamp: Date.now() - 5000,
+      },
+      {
+        id: 19,
+        title: 'Đề 19',
+        questions: QUESTIONS_DE19.map(sanitizeQuestion),
+        timestamp: Date.now() - 2000,
+      },
+      {
+        id: 20,
+        title: 'Đề 20',
+        questions: QUESTIONS_DE20.map(sanitizeQuestion),
         timestamp: Date.now(),
       },
     ];
@@ -454,7 +517,7 @@ export default function App() {
       const parsed = saved ? Number(saved) : NaN;
       if (!Number.isNaN(parsed) && parsed > 0) return parsed;
     } catch (e) {}
-    return 17;
+    return 20;
   });
 
   const [currentExamCode, setCurrentExamCode] = useState<ExamCode27xx>(() => {
@@ -464,7 +527,7 @@ export default function App() {
         return saved;
       }
     } catch (e) {}
-    return getNextLocalExamCode(17);
+    return getNextLocalExamCode(20);
   });
 
   const [questions, setQuestions] = useState<Question[]>(() => {
@@ -481,7 +544,7 @@ export default function App() {
         }
       }
 
-      const savedId = Number(localStorage.getItem('thpt2027_current_exam_id')) || 17;
+      const savedId = Number(localStorage.getItem('thpt2027_current_exam_id')) || 20;
       const savedCode =
         (localStorage.getItem('thpt2027_current_exam_code') as ExamCode27xx | null) ||
         '2701';
@@ -506,9 +569,9 @@ export default function App() {
       }
     } catch (e) {}
     return buildShuffledExamVariant(
-      17,
-      'Đề 17',
-      QUESTIONS_DE17.map(sanitizeQuestion),
+      20,
+      'Đề 20',
+      QUESTIONS_DE20.map(sanitizeQuestion),
       '2701'
     ).questions;
   });
